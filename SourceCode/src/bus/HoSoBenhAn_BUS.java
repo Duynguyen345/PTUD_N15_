@@ -13,6 +13,7 @@ public class HoSoBenhAn_BUS {
 
     public static HoSoBenhAn layTheoBenhNhan(SessionContext session, String maBenhNhan) {
         util.QuyenUtil.kiemTraQuyen(session, entity.ChucVu.BAC_SI);
+        KhamBenh_BUS.kiemTraBenhNhan(session,maBenhNhan);
         return HoSoBenhAn_DAO.layTheoBenhNhan(maBenhNhan);
     }
 

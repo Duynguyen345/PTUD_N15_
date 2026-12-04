@@ -16,6 +16,19 @@ public class ChiDinhDichVu extends DongDichVu {
     private PhieuKham phieuKham;
     private boolean giaThamKhao;
     private String soRang; // so rang bi dieu tri (FDI, vd "36,37")
+    private final Map<String, DieuTriRang> chiTietRang = new LinkedHashMap<>();
+    private boolean chiTietDaLuu;
+    public boolean isChiTietDaLuu() { return chiTietDaLuu; }
+    public void setChiTietDaLuu(boolean value) { chiTietDaLuu = value; }
+
+    public Map<String, DieuTriRang> getChiTietRang() { return chiTietRang; }
+
+    @Override
+    public java.math.BigDecimal getThanhTien() {
+        if (chiTietRang.isEmpty()) return super.getThanhTien();
+        return chiTietRang.values().stream().filter(r -> r.getTrangThai() == DieuTriRang.TrangThai.XONG)
+                .map(DieuTriRang::getGia).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+    }
 
     public ChiDinhDichVu() {
     }

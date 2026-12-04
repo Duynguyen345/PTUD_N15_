@@ -1,0 +1,476 @@
+/* ============================================================
+   THEME DENTAL CLINIC — theo thiết kế Figma nhóm 15
+   Nền sáng #F5F7FA | Navy #173A5E | Pill xanh #DCEAFB
+   ============================================================ */
+
+.root {
+    -fx-font-family: "Segoe UI";
+    -fx-font-size: 14.5px;
+    -fx-background-color: #F5F7FA;
+}
+
+/* ---------- HEADER (nền trắng, viền dưới — theo Figma) ---------- */
+.header {
+    -fx-background-color: white;
+    -fx-padding: 16 26 16 26;
+    -fx-spacing: 14;
+    -fx-alignment: center-left;
+    -fx-border-width: 0 0 1 0;
+    -fx-border-color: #E6EBF2;
+    -fx-effect: dropshadow(gaussian, rgba(23,58,94,0.06), 6, 0.1, 0, 1);
+}
+.page-title {
+    -fx-font-size: 23px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #173A5E;
+}
+.button.app-close-btn {
+    -fx-background-color: #0753A7;
+    -fx-background-radius: 8;
+    -fx-min-width: 48;
+    -fx-min-height: 48;
+    -fx-pref-width: 48;
+    -fx-pref-height: 48;
+    -fx-cursor: hand;
+    -fx-padding: 8;
+}
+.button.app-close-btn:hover { -fx-background-color: #003B80; -fx-text-fill: white; }
+.power-icon {
+    -fx-fill: transparent;
+    -fx-stroke: white;
+    -fx-stroke-width: 2.8;
+    -fx-stroke-line-cap: round;
+}
+.print-action-btn, .print-action-btn:hover, .print-action-btn:focused,
+.print-action-btn:pressed, .print-action-btn:disabled {
+    -fx-background-color: #075AA4;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-opacity: 1;
+    -fx-cursor: hand;
+}
+/* Label dung styleClass="header" o cac man hinh modal: title bar trang kieu Figma */
+.label.header {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #173A5E;
+    -fx-background-color: white;
+    -fx-padding: 14 22 14 22;
+    -fx-border-width: 0 0 1 0;
+    -fx-border-color: #E6EBF2;
+    -fx-effect: dropshadow(gaussian, rgba(23,58,94,0.06), 6, 0.1, 0, 1);
+}
+.header-sub {
+    -fx-text-fill: #7A8CA3;
+    -fx-font-size: 12px;
+}
+
+/* ---------- USER CHIP ---------- */
+.avatar {
+    -fx-background-color: #DCEAFB;
+    -fx-background-radius: 999;
+    -fx-alignment: center;
+    -fx-text-fill: #173A5E;
+    -fx-font-weight: bold;
+    -fx-font-size: 15px;
+    -fx-min-width: 44; -fx-min-height: 44;
+    -fx-pref-width: 44; -fx-pref-height: 44;
+}
+.chip-name { -fx-text-fill: #173A5E; -fx-font-weight: bold; -fx-font-size: 12.5px; }
+.chip-role { -fx-text-fill: #7A8CA3; -fx-font-size: 11px; }
+
+/* ---------- SIDEBAR ---------- */
+.sidebar {
+    -fx-pref-width: 320;
+    -fx-background-color: linear-gradient(to bottom, #FFFFFF 0%, #F2F7FC 100%);
+    -fx-padding: 18 12 16 12;
+    -fx-spacing: 5;
+    -fx-border-width: 0 1 0 0;
+    -fx-border-color: #DCE6F0;
+}
+.brand-name { -fx-text-fill: #173A5E; -fx-font-weight: bold; -fx-font-size: 14px; -fx-alignment: center; }
+.brand-sub  { -fx-text-fill: #7A8CA3; -fx-font-size: 10px; -fx-letter-spacing: 2; -fx-alignment: center; }
+.menu-caption {
+    -fx-text-fill: #7A8CA3;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 10 8 4 8;
+}
+.menu-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #173A5E;
+    -fx-background-radius: 8;
+    -fx-padding: 13 16 13 16;
+    -fx-alignment: baseline-left;
+    -fx-max-width: Infinity;
+    -fx-cursor: hand;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 14;
+}
+.menu-scroll, .menu-scroll > .viewport { -fx-background-color: transparent; }
+.menu-btn:hover {
+    -fx-background-color: #EBF3FB;
+    -fx-text-fill: #12314F;
+}
+.menu-btn.active {
+    -fx-background-color: linear-gradient(to right, #1D5C8F, #12314F);
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-border-color: transparent transparent transparent #7FC5F5;
+    -fx-border-width: 0 0 0 4;
+}
+.logout-btn {
+    -fx-background-color: white;
+    -fx-text-fill: #173A5E;
+    -fx-border-color: #C9D4E0;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-color: #D8E0EA;
+    -fx-border-width: 1;
+    -fx-padding: 9 12 9 12;
+    -fx-alignment: baseline-left;
+    -fx-max-width: Infinity;
+    -fx-cursor: hand;
+    -fx-graphic-text-gap: 10;
+}
+.logout-btn:hover { -fx-background-color: #FDEDEC; -fx-text-fill: #C0392B; }
+
+/* ---------- NỘI DUNG / CARD ---------- */
+.center-pane {
+    -fx-padding: 20;
+    -fx-background-color: linear-gradient(to bottom, #F7F9FC, #EDF2F8);
+}
+.card {
+    -fx-background-color: white;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-border-color: #E4EAF2;
+    -fx-border-width: 1;
+    -fx-padding: 22;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, rgba(23,58,94,0.09), 14, 0.1, 0, 3);
+}
+.card-title { -fx-font-weight: bold; -fx-text-fill: #12314F; -fx-font-size: 15px; }
+.welcome-title { -fx-font-weight: bold; -fx-text-fill: #12314F; -fx-font-size: 26px; }
+.welcome-illustration {
+    -fx-background-image: url("../pic/dashboard_clinic.png");
+    -fx-background-size: contain;
+    -fx-background-position: center center;
+    -fx-background-repeat: no-repeat;
+}
+.section-title { -fx-font-weight: bold; -fx-text-fill: #173A5E; -fx-font-size: 14px; }
+.hint-text { -fx-text-fill: #7A8CA3; -fx-font-size: 12px; }
+.info-banner {
+    -fx-background-color: #FFF6E5;
+    -fx-text-fill: #8A6D1A;
+    -fx-padding: 8 12 8 12;
+    -fx-background-radius: 8;
+    -fx-font-size: 12px;
+}
+
+/* ---------- NÚT ---------- */
+.button {
+    -fx-background-color: white;
+    -fx-text-fill: #173A5E;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-color: #B9C7D8;
+    -fx-border-width: 1;
+    -fx-padding: 11 24 11 24;
+    -fx-font-size: 14px;
+    -fx-cursor: hand;
+}
+.button:hover { -fx-background-color: #F0F5FB; }
+.btn-primary, .button:default {
+    -fx-background-color: linear-gradient(to bottom, #1D5C8F, #16324E);
+    -fx-text-fill: white;
+    -fx-border-color: #1D3E5F;
+    -fx-font-weight: bold;
+}
+.btn-primary:hover, .button:default:hover { -fx-background-color: #16324E; }
+.btn-success { -fx-background-color: #1E7A46; -fx-text-fill: white; -fx-border-color: #1E7A46; }
+.btn-success:hover { -fx-background-color: #166038; }
+.btn-danger { -fx-background-color: #C0392B; -fx-text-fill: white; -fx-border-color: #C0392B; }
+.btn-danger:hover { -fx-background-color: #992D22; }
+.button:disabled, .button:disabled:hover {
+    -fx-background-color: #EDF1F5; -fx-text-fill: #A6B2C1; -fx-border-color: #D8E0EA;
+}
+
+/* ---------- Ô NHẬP LIỆU ---------- */
+.text-field, .text-area, .password-field {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-color: #C9D4E0;
+    -fx-padding: 7 10 7 10;
+}
+.text-field:focused, .text-area:focused, .password-field:focused {
+    -fx-border-color: #2F6F8F;
+    -fx-border-width: 1.5;
+}
+.combo-box, .date-picker { -fx-border-color: #C9D4E0; -fx-background-radius: 8; }
+.input-group {
+    -fx-background-color: white;
+    -fx-border-color: #C9D4E0;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 4 10 4 10;
+    -fx-spacing: 8;
+    -fx-alignment: center-left;
+}
+.input-group .text-field, .input-group .password-field {
+    -fx-border-width: 0; -fx-background-color: transparent; -fx-padding: 6 4 6 4;
+    -fx-background-insets: 0;
+}
+.input-group .text-field:focused, .input-group .password-field:focused { -fx-border-width: 0; }
+.input-icon-btn {
+    -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2;
+    -fx-cursor: hand;
+}
+.label { -fx-text-fill: #17202A; }
+.field-required { -fx-text-fill: #C0392B; }
+
+/* ---------- BẢNG ---------- */
+.table-view {
+    -fx-background-color: white;
+    -fx-border-color: #E4EAF2;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+.table-view .column-header-background {
+    -fx-background-color: #E1EEF9;
+    -fx-background-radius: 10 10 0 0;
+}
+.table-view .column-header .label {
+    -fx-text-fill: #12314F; -fx-font-weight: bold; -fx-font-size: 12px;
+}
+.table-view .table-cell { -fx-padding: 6 10 6 10; -fx-font-size: 14px; }
+.table-row-cell { -fx-cell-size: 42px; -fx-background-color: white; }
+.table-row-cell:hover {
+    -fx-background-color: #EFF6FD;
+}
+.table-row-cell:hover {
+    -fx-background-color: #EFF6FD;
+}
+.table-row-cell:odd { -fx-background-color: #FAFCFE; }
+.table-row-cell:selected { -fx-background-color: #1D5C8F; }
+.table-row-cell:selected .label { -fx-text-fill: white; -fx-font-weight: bold; }
+.table-view .placeholder .label { -fx-text-fill: #9AA9BC; }
+
+/* ---------- BADGE TRẠNG THÁI ---------- */
+.badge-cho, .badge-dang, .badge-hoan {
+    -fx-padding: 3 12 3 12; -fx-background-radius: 10;
+    -fx-font-weight: bold; -fx-font-size: 11.5px; -fx-alignment: center;
+}
+.badge-cho  { -fx-background-color: #FFF4D6; -fx-text-fill: #8A6D1A; }
+.badge-dang { -fx-background-color: #E3F0FD; -fx-text-fill: #1D4E76; }
+.badge-hoan { -fx-background-color: #E3F6EC; -fx-text-fill: #1E7A46; }
+
+/* ---------- MÀN HÌNH ĐĂNG NHẬP ---------- */
+.login-root { -fx-background-color: white; }
+.login-left {
+    -fx-background-color: #01275A;
+    -fx-background-image: url("../pic/login_brand.png");
+    -fx-background-size: 95% auto;
+    -fx-background-position: center center;
+    -fx-background-repeat: no-repeat;
+}
+.combo-box {
+    -fx-background-color: white;
+    -fx-border-color: #C9D4E0;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 3 6 3 6;
+}
+.combo-box .list-cell { -fx-text-fill: #17202A; -fx-padding: 4 6 4 6; -fx-background-color: transparent; }
+.combo-box .arrow-button { -fx-background-color: transparent; }
+.combo-box .arrow { -fx-background-color: #7A8CA3; }
+.combo-box-popup .list-view { -fx-background-color: white; -fx-border-color: #E4EAF2; -fx-border-radius: 6; }
+.combo-box-popup .list-cell:hover { -fx-background-color: #EBF5FB; }
+.login-brand { -fx-text-fill: white; -fx-font-size: 26px; -fx-font-weight: bold; -fx-alignment: center; }
+.login-brand-sub { -fx-text-fill: #BBD3E8; -fx-font-size: 12px; -fx-alignment: center; }
+.login-feature { -fx-text-fill: #D9E7F4; -fx-font-size: 13px; }
+.login-feature-icon {
+    -fx-background-color: rgba(255,255,255,0.14);
+    -fx-background-radius: 10;
+    -fx-alignment: center;
+    -fx-min-width: 42; -fx-min-height: 42;
+    -fx-pref-width: 42; -fx-pref-height: 42;
+}
+.login-card {
+    -fx-background-color: white;
+    -fx-padding: 48 56 40 56;
+    -fx-spacing: 14;
+    -fx-alignment: center;
+}
+.login-title { -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #173A5E; -fx-alignment: center; }
+.login-sub { -fx-font-size: 13px; -fx-text-fill: #7A8CA3; -fx-alignment: center; }
+.login-logo-box {
+    -fx-background-color: white;
+    -fx-background-radius: 16;
+    -fx-padding: 18 28 18 28;
+    -fx-alignment: center;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 18, 0.2, 0, 4);
+}
+.link-quenmk {
+    -fx-text-fill: #1D5C8F; -fx-font-size: 12px; -fx-cursor: hand; -fx-underline: true;
+}
+
+/* ---------- DASHBOARD ---------- */
+.big-date { -fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: #173A5E; }
+.stat-value { -fx-font-size: 28px; -fx-font-weight: bold; -fx-text-fill: #12314F; }
+.stat-label { -fx-text-fill: #7A8CA3; -fx-font-size: 11.5px; }
+.shift-info-cell {
+    -fx-background-color: #F8FAFD;
+    -fx-background-radius: 10;
+    -fx-border-color: #DCE6F0;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 12 14;
+    -fx-min-height: 78;
+    -fx-alignment: center-left;
+}
+.shift-info-value {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #12314F;
+}
+.shift-status {
+    -fx-background-color: #EDF1F5;
+    -fx-background-radius: 999;
+    -fx-padding: 5 10;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #68798D;
+}
+.shift-status-open {
+    -fx-background-color: #E3F6EC;
+    -fx-text-fill: #1E7A46;
+}
+.shift-status-none {
+    -fx-background-color: #FFF4D6;
+    -fx-text-fill: #8A6D1A;
+}
+
+/* Bộ chọn răng của bác sĩ, không áp dụng cho màn khác. */
+.bacsi-rang { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 3; }
+.bacsi-rang:selected { -fx-background-color: #d9ecff; -fx-border-color: #0067bc; -fx-border-width: 2; -fx-font-weight: bold; }
+
+/* Bố cục màn bác sĩ dùng màu của theme chung, giới hạn trong bacsi-screen. */
+.bacsi-screen .split-pane,
+.bacsi-screen .scroll-pane,
+.bacsi-screen .scroll-pane > .viewport { -fx-background-color: #F5F7FA; }
+.bacsi-screen .split-pane-divider { -fx-background-color: #E6EBF2; -fx-padding: 0 2; }
+.bacsi-screen .tab-pane > .tab-header-area > .tab-header-background { -fx-background-color: #EDF2F8; }
+.bacsi-screen .tab { -fx-background-color: #EDF2F8; -fx-padding: 8 12; }
+.bacsi-screen .tab:selected { -fx-background-color: white; }
+.bacsi-screen .tab .tab-label { -fx-text-fill: #173A5E; }
+.bacsi-screen .tab:selected .tab-label { -fx-font-weight: bold; }
+.bacsi-screen .titled-pane > .title { -fx-background-color: #EDF2F8; -fx-padding: 8; }
+.bacsi-screen .titled-pane > .content { -fx-background-color: white; -fx-border-color: #E4EAF2; }
+.bacsi-screen .button { -fx-padding: 9 16; }
+
+/* Chẩn đoán và điều trị: bảng kế hoạch, tiến trình và thao tác theo răng. */
+.dieu-tri-view { -fx-background-color: white; -fx-padding: 12; }
+.dieu-tri-view .table-view .column-header,
+.dieu-tri-view .table-view .column-header-background .filler { -fx-background-color: #4b4b4b; }
+.dieu-tri-view .table-view .column-header .label { -fx-text-fill: white; -fx-font-weight: bold; }
+.dieu-tri-view .table-row-cell { -fx-cell-size: 44; -fx-background-color: white; }
+.dieu-tri-view .table-row-cell:odd { -fx-background-color: #f7f7f9; }
+.dieu-tri-view .table-row-cell:selected { -fx-background-color: #ede7fb; }
+.dieu-tri-view .table-row-cell:selected .text { -fx-fill: #292038; }
+.button.treatment-action { -fx-background-color: #8b6ed9; -fx-text-fill: white; -fx-border-color: #8b6ed9; }
+.button.treatment-action:hover { -fx-background-color: #7654c4; }
+.prescription-history .column-header { -fx-background-color: #4b4b4b; }
+.prescription-history .column-header .label { -fx-text-fill: white; }
+.don-thuoc-view { -fx-background-color: white; }
+.don-thuoc-view .table-view .column-header { -fx-background-color: #4b4b4b; }
+.don-thuoc-view .table-view .column-header .label { -fx-text-fill: white; }
+
+/* Doctor workspace: reference layout, scoped so receptionist views retain their theme. */
+.doctor-workspace,.doctor-dialog { -fx-background-color: #ffffff; -fx-font-family: 'Segoe UI'; -fx-font-size: 13px; }
+.doctor-patient-header { -fx-padding: 16 22; -fx-border-color: transparent transparent #e5e5e8 transparent; -fx-background-color: white; }
+.doctor-patient-name { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #35333d; }
+.doctor-workspace .label,.doctor-dialog .label { -fx-text-fill: #45434c; }
+.doctor-queue { -fx-padding: 16 12; -fx-background-color: #faf9fc; -fx-border-color: transparent #e6e3ec transparent transparent; }
+.doctor-content { -fx-padding: 20; -fx-background-color: white; }
+.doctor-footer { -fx-padding: 12 20; -fx-background-color: white; -fx-border-color: #e7e4ed transparent transparent transparent; }
+.doctor-section { -fx-font-size: 14px; -fx-font-weight: bold; }
+.doctor-help { -fx-text-fill: #7c7787; -fx-font-size: 12px; }
+.doctor-dialog-title { -fx-font-size: 18px; -fx-font-weight: bold; }
+.doctor-workspace .scroll-pane,.doctor-workspace .scroll-pane > .viewport,.doctor-dialog .scroll-pane,.doctor-dialog .scroll-pane > .viewport { -fx-background-color: white; }
+.doctor-workspace .button,.doctor-dialog .button { -fx-padding: 9 14; -fx-background-radius: 5; -fx-border-radius: 5; }
+.button.doctor-primary { -fx-background-color: #9171df; -fx-border-color: #9171df; -fx-text-fill: white; }
+.button.doctor-primary:hover { -fx-background-color: #7d5ec6; }
+.button.doctor-link { -fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: #8062c1; -fx-padding: 5 6; -fx-wrap-text: true; }
+.doctor-table { -fx-background-color: white; -fx-border-color: #d9d8dd; -fx-background-radius: 0; }
+.doctor-table .column-header,.doctor-table .filler { -fx-background-color: #4d4d4d; -fx-border-color: #777; -fx-border-width: 0 1 0 0; -fx-pref-height: 46; }
+.doctor-table .column-header .label { -fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-alignment: center-left; }
+.doctor-table .table-cell { -fx-alignment: center-left; -fx-border-color: transparent #e0dfe4 #e0dfe4 transparent; -fx-padding: 8; -fx-wrap-text: true; }
+.doctor-table .table-row-cell { -fx-background-color: white; }
+.doctor-table .table-row-cell:odd { -fx-background-color: #f7f7f8; }
+.doctor-table .table-row-cell:selected { -fx-background-color: #eee7fb; }
+.doctor-table .table-row-cell:selected .label,.doctor-table .table-row-cell:selected .text { -fx-text-fill: #47424f; -fx-fill: #47424f; }
+.doctor-empty { -fx-padding: 32 18; -fx-text-fill: #96919d; }
+.doctor-date-band { -fx-background-color: #eeeef0; -fx-padding: 10; -fx-max-width: infinity; }
+.doctor-totals { -fx-padding: 12; -fx-background-color: #f8f6fc; -fx-font-weight: bold; -fx-text-fill: #625478; }
+.doctor-badge { -fx-background-color: #ede7fa; -fx-padding: 6 14; -fx-background-radius: 15; }
+.doctor-legend { -fx-text-fill: #746582; -fx-font-size: 12px; }
+.doctor-workspace .titled-pane > .title { -fx-background-color: #f4f3f6; -fx-padding: 12; }
+.doctor-workspace .titled-pane > .content { -fx-border-color: #e7e4ed; -fx-background-color: white; -fx-padding: 12; }
+.doctor-tabs > .tab-header-area > .tab-header-background { -fx-background-color: white; }
+.doctor-tabs > .tab-header-area .tab { -fx-background-color: white; -fx-padding: 12 20; -fx-border-width: 0 0 3 0; -fx-border-color: transparent; }
+.doctor-tabs > .tab-header-area .tab:selected { -fx-border-color: #9171df; }
+.doctor-tabs > .tab-header-area .tab:selected .tab-label { -fx-text-fill: #8062c1; }
+.button.status-xong { -fx-background-color: #ddf5ea; -fx-text-fill: #16885d; }
+.button.status-dang { -fx-background-color: #ffede7; -fx-text-fill: #bc573e; }
+.button.status-huy { -fx-text-fill: #92909a; }
+.doctor-dialog .check-box:selected .box { -fx-background-color: #9171df; }
+.doctor-dialog .check-box:selected .mark { -fx-background-color: white; }
+
+/* Reception: restrained cards, outlined actions and an actual weekly timetable. */
+.reception-screen,.reception-dialog { -fx-background-color: white; -fx-font-family: 'Segoe UI'; -fx-font-size: 13px; }
+.reception-title { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #203957; }
+.reception-section { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #203957; }
+.reception-muted { -fx-text-fill: #657284; -fx-font-size: 12px; }
+.reception-error { -fx-text-fill: #b91c1c; -fx-padding: 8 0; }
+.reception-screen .button,.reception-dialog .button,.button.reception-outline {
+    -fx-background-color: transparent; -fx-text-fill: #285580; -fx-border-color: #cbd5e1;
+    -fx-border-radius: 5; -fx-background-radius: 5; -fx-padding: 8 12;
+}
+.reception-screen .button:hover,.reception-dialog .button:hover,.button.reception-outline:hover { -fx-background-color: transparent; -fx-border-color: #285580; }
+.reception-screen .button:disabled { -fx-background-color: transparent; -fx-opacity: .5; }
+.reception-screen .toggle-button { -fx-background-color: transparent; -fx-border-color: #dbe2ec; -fx-text-fill: #64748b; -fx-padding: 8 14; }
+.reception-screen .toggle-button:selected { -fx-background-color: #edf3fc; -fx-text-fill: #2356a4; -fx-border-color: #86a7dd; }
+.reception-card { -fx-background-color: transparent; -fx-border-color: #e0e5ec; -fx-border-radius: 6; -fx-padding: 14; }
+.reception-value { -fx-text-fill: #203957; -fx-font-size: 22px; -fx-font-weight: bold; }
+.reception-table { -fx-background-color: white; -fx-border-color: #e0e5ec; -fx-background-radius: 0; }
+.reception-table .column-header,.reception-table .filler { -fx-background-color: #eef1f6; -fx-pref-height: 42; -fx-border-color: transparent; }
+.reception-table .column-header .label { -fx-text-fill: #526173; -fx-font-size: 12px; -fx-alignment: center-left; }
+.reception-table .table-cell { -fx-text-fill: #344256; -fx-font-size: 12px; -fx-alignment: center-left; -fx-padding: 7 9; -fx-border-color: transparent transparent #edf0f4 transparent; }
+.reception-table .table-row-cell,.reception-table .table-row-cell:odd,.reception-table .table-row-cell:selected { -fx-background-color: white; }
+.reception-table .table-row-cell:selected { -fx-border-color: #80a6ce; -fx-border-width: 1; }
+.reception-table .table-row-cell:selected .label { -fx-text-fill: #344256; }
+.reception-table .appointment-status { -fx-background-color: transparent; -fx-border-color: #cbd5e1; -fx-padding: 1; -fx-font-size: 11px; }
+.reception-screen .scroll-pane,.reception-screen .scroll-pane > .viewport,.reception-dialog .scroll-pane,.reception-dialog .scroll-pane > .viewport { -fx-background-color: white; }
+.reception-screen .tab-pane > .tab-header-area > .tab-header-background { -fx-background-color: white; }
+.tab-pane.reception-screen > .tab-header-area > .tab-header-background { -fx-background-color: white; }
+.reception-screen .tab { -fx-background-color: white; -fx-padding: 9 16; -fx-border-color: transparent transparent #e4e9f0 transparent; -fx-border-width: 0 0 2 0; }
+.reception-screen .tab:selected { -fx-border-color: transparent transparent #4e83bf transparent; }
+.reception-screen .tab .tab-label { -fx-text-fill: #526173; }
+.reception-dialog { -fx-padding: 18; }
+.calendar-heading { -fx-padding: 12 8; -fx-font-weight: bold; -fx-text-fill: #526173; -fx-alignment: center; }
+.calendar-today { -fx-background-color: #edf3fc; -fx-text-fill: #2356a4; }
+.calendar-cell { -fx-padding: 10 7; -fx-border-color: #e3e8ef; -fx-border-width: 1 0 0 1; }
+.calendar-event { -fx-padding: 10 8; -fx-background-color: #edf3fc; -fx-border-color: #6a96ca; -fx-border-width: 0 0 0 3; -fx-background-radius: 4; -fx-text-fill: #304f72; -fx-font-size: 12px; }
+
+/* Nhân sự: bảng rộng, thao tác tài khoản ở cuối dòng. */
+.staff-screen .staff-name { -fx-border-color: transparent; -fx-padding: 2; -fx-text-fill: #335b78; }
+.staff-screen .staff-icon { -fx-border-color: transparent; -fx-padding: 4; }
+.staff-screen .staff-icon:hover { -fx-background-color: #edf3fc; -fx-border-color: transparent; }
+.staff-badge { -fx-padding: 4 8; -fx-background-radius: 12; -fx-font-size: 11px; }
+.staff-screen .staff-active { -fx-background-color: #dcf5eb; -fx-text-fill: #187456; }
+.staff-screen .staff-inactive { -fx-background-color: #f0f2f6; -fx-text-fill: #657284; }

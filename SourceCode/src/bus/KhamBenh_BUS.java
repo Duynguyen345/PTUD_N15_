@@ -41,7 +41,7 @@ import entity.TrangThaiPhieuKham;
 import util.MaThongBao;
 import util.QuyenUtil;
 
-/** Luồng bác sĩ: chỉ sửa phiếu được phụ tá xác nhận, đúng bác sĩ, đúng phiên bản. */
+/** Luồng bác sĩ: chỉ sửa phiếu đã nhận khám, đúng bác sĩ, đúng phiên bản. */
 public class KhamBenh_BUS {
     public static List<PhieuKham> danhSachKhamCuaToi(SessionContext session) {
         return danhSachKhamCuaToi(session, LocalDate.now());
@@ -95,23 +95,47 @@ public class KhamBenh_BUS {
         return ChiTietCapThuoc_DAO.layTheoPhieu(ma);
     }
 
+    static void kiemTraBenhNhan(SessionContext s, String bn) {
+        QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
+        if (dao.Sql.read("SELECT TOP 1 1 FROM PhieuKham WHERE maBenhNhan=? AND maNhanVien=?",bn,s.getMaNhanVien()).rows().isEmpty())
+            throw new SecurityException(MaThongBao.TB08);
+    }
+
+    static void kiemTraLichSu(SessionContext s, String ma) {
+        PhieuKham pk=PhieuKham_DAO.layPhieuKhamTheoMa(ma);
+        if(pk==null) throw new IllegalArgumentException("Không tìm thấy phiếu khám.");
+        kiemTraBenhNhan(s,pk.getMaBenhNhan());
+    }
+
     public static List<GhiNhanKham> layGhiNhan(SessionContext session, String ma) {
         QuyenUtil.kiemTraQuyen(session, ChucVu.BAC_SI);
+        kiemTraLichSu(session,ma);
         return GhiNhanKham_DAO.layTheoPhieu(ma);
     }
 
     public static List<ChiTietCapThuoc> layThuocLichSu(SessionContext session, String ma) {
         QuyenUtil.kiemTraQuyen(session, ChucVu.BAC_SI);
+        kiemTraLichSu(session,ma);
         return ChiTietCapThuoc_DAO.layTheoPhieu(ma);
+    }
+    public static PhieuKham layPhieuLichSu(SessionContext session, String ma) {
+        kiemTraLichSu(session,ma);
+        return PhieuKham_DAO.layPhieuKhamTheoMa(ma);
+    }
+    public static List<ChiDinhDichVu> layDieuTriLichSu(SessionContext session,String ma) {
+        kiemTraLichSu(session,ma);
+        return ChiDinhDichVu_DAO.layTheoPhieu(ma);
     }
 
     public static List<String> layNhatKy(SessionContext session, String ma) {
         QuyenUtil.kiemTraQuyen(session, ChucVu.BAC_SI);
+        kiemTraLichSu(session,ma);
         return GhiNhanKham_DAO.layNhatKy(ma);
     }
 
     public static BenhNhan layBenhNhan(SessionContext session, String ma) {
         QuyenUtil.kiemTraQuyen(session, ChucVu.BAC_SI);
+        kiemTraBenhNhan(session,ma);
         return BenhNhan_DAO.layBenhNhanTheoMa(ma);
     }
 
@@ -119,7 +143,7 @@ public class KhamBenh_BUS {
         QuyenUtil.kiemTraQuyen(session, ChucVu.BAC_SI);
         if (tuKhoa == null || tuKhoa.isBlank())
             return List.of();
-        return BenhNhan_DAO.timTheoTieuChi(tuKhoa.trim(), 0);
+        return BenhNhan_DAO.timTheoTieuChi(tuKhoa.trim(), 0,session.getMaNhanVien());
     }
 
     public static List<BenhNhan> timBenhNhan(SessionContext s, String tu, int trang) {
@@ -128,7 +152,7 @@ public class KhamBenh_BUS {
             return List.of();
         if (trang < 0 || trang > 1000000)
             throw new IllegalArgumentException(MaThongBao.VL05);
-        return BenhNhan_DAO.timTheoTieuChi(tu.trim(), trang);
+        return BenhNhan_DAO.timTheoTieuChi(tu.trim(), trang,s.getMaNhanVien());
     }
 
     public static List<PhieuKham> lichSu(SessionContext session, String ma, LocalDate tu, LocalDate den, int trang) {
@@ -137,10 +161,17 @@ public class KhamBenh_BUS {
             throw new IllegalArgumentException(MaThongBao.VL10);
         if (ma == null || ma.isBlank() || trang < 0 || trang > 1000000)
             throw new IllegalArgumentException(MaThongBao.VL05);
+        kiemTraBenhNhan(session,ma);
         return PhieuKham_DAO.lichSuBenhNhan(ma, tu, den, trang, 30);
     }
 
     public static final int SO_LUOT_LICH_SU = 10;
+
+    public static List<PhieuKham> donThuocLichSu(SessionContext s, String benhNhan, int trang) {
+        kiemTraBenhNhan(s, benhNhan);
+        if (trang < 0 || trang > 1000000) throw new IllegalArgumentException(MaThongBao.VL05);
+        return PhieuKham_DAO.donThuocBenhNhan(benhNhan, trang, 30);
+    }
 
     /** Tra cứu trực tiếp lượt hoàn tất; 10 dòng và một dòng báo còn trang sau. */
     public static List<PhieuKham> traCuuLichSu(SessionContext session, String tuKhoa, LocalDate tu, LocalDate den,
@@ -150,7 +181,7 @@ public class KhamBenh_BUS {
             throw new IllegalArgumentException(MaThongBao.VL10);
         if (trang < 0 || trang > 1000000)
             throw new IllegalArgumentException(MaThongBao.VL05);
-        return PhieuKham_DAO.timLichSuHoanTat(tuKhoa == null ? "" : tuKhoa.trim(), tu, den, trang, SO_LUOT_LICH_SU);
+        return PhieuKham_DAO.timLichSuHoanTat(tuKhoa == null ? "" : tuKhoa.trim(), tu, den, trang, SO_LUOT_LICH_SU,session.getMaNhanVien());
     }
 
     public static boolean laRangHopLe(String ma) {
@@ -200,6 +231,15 @@ public class KhamBenh_BUS {
     /** Một transaction cho toàn bộ phiếu, bệnh án, ghi nhận, dịch vụ và thuốc; hoàn tất là tùy chọn của cùng giao dịch. */
     public static void luuKham(SessionContext s, PhieuKham data, List<GhiNhanKham> ghiNhan, List<ChiDinhDichVu> dichVu,
             List<ChiTietCapThuoc> thuoc, boolean hoanTat) {
+        luuKham(s,data,ghiNhan,dichVu,thuoc,hoanTat,Map.of());
+    }
+
+    public static void luuKham(SessionContext s, PhieuKham data, List<GhiNhanKham> ghiNhan, List<ChiDinhDichVu> dichVu,
+            List<ChiTietCapThuoc> thuoc, boolean hoanTat, Map<String,BigDecimal> giaRang) {
+        luuKham(s,data,ghiNhan,dichVu,thuoc,hoanTat,giaRang,null);
+    }
+    public static void luuKham(SessionContext s,PhieuKham data,List<GhiNhanKham> ghiNhan,List<ChiDinhDichVu> dichVu,
+            List<ChiTietCapThuoc> thuoc,boolean hoanTat,Map<String,BigDecimal> giaRang,BigDecimal daXacNhan) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         if (data == null || data.getMaPhieuKham() == null)
             throw new IllegalArgumentException(MaThongBao.VL05);
@@ -232,6 +272,7 @@ public class KhamBenh_BUS {
         gioiHan(data.getDiUngTaiLanKham(), 1000);
         gioiHan(data.getThuocDangDung(), 1000);
         gioiHan(data.getDanDo(), 2000);
+        gioiHan(data.getTenDonThuoc(), 200);
         if (hoanTat && rong(data.getChanDoan()) && dsG.stream()
                 .noneMatch(g -> !rong(g.getChanDoan()) || g.getTrangThai() == GhiNhanKham.TrangThai.CHO_THUC_HIEN))
             throw new IllegalArgumentException(MaThongBao.BS07);
@@ -276,6 +317,9 @@ public class KhamBenh_BUS {
                     throw new IllegalArgumentException(MaThongBao.TB10);
                 if (pk.getPhienBan() != data.getPhienBan())
                     throw new IllegalArgumentException(MaThongBao.BS01);
+                if (data.getNgayHenTiep() != null && data.getNgayHenTiep().isBefore(LocalDate.now())
+                        && !Objects.equals(data.getNgayHenTiep(), pk.getNgayHenTiep()))
+                    throw new IllegalArgumentException("Ngày tái khám đã qua. Chọn hôm nay hoặc ngày tiếp theo.");
                 for (ChiDinhDichVu chiDinh : dsD)
                     chiDinh.setPhieuKham(pk);
                 for (ChiTietCapThuoc capThuoc : dsT)
@@ -302,6 +346,13 @@ public class KhamBenh_BUS {
                 Map<String, ChiDinhDichVu> dvCu = new HashMap<>();
                 for (ChiDinhDichVu d : ChiDinhDichVu_DAO.layTheoPhieu(ma))
                     dvCu.put(d.getMaDichVu(), d);
+                for (ChiDinhDichVu old : dvCu.values()) {
+                    ChiDinhDichVu next = dsD.stream().filter(d -> d.getMaDichVu().equals(old.getMaDichVu()))
+                            .findFirst().orElse(null);
+                    for (var r : old.getChiTietRang().values())
+                        if (!r.getTienTrinh().isEmpty() && (next == null || !next.getChiTietRang().containsKey(r.getRang())))
+                            throw new IllegalArgumentException("Không được xóa thủ thuật đã có tiến trình. Thêm cập nhật hủy nếu cần.");
+                }
                 List<ChiDinhDichVu> dvLuu = new ArrayList<>();
                 for (ChiDinhDichVu d : dsD) {
                     List<GhiNhanKham> lienKet = new ArrayList<>();
@@ -320,7 +371,7 @@ public class KhamBenh_BUS {
                                     && Objects.equals(g.getHangMuc().getMaHangMuc(), d.getHangMuc().getMaHangMuc())))
                         throw new IllegalArgumentException(MaThongBao.BS05);
                     d.setDsGhiNhan(lienKet);
-                    if (!lienKet.isEmpty())
+                    if (!lienKet.isEmpty() && d.getChiTietRang().isEmpty())
                         d.setSoRang(String.join(",",
                                 lienKet.stream().flatMap(g -> g.getDsRang().stream()).distinct().sorted().toList()));
                     for (KeHoachDieuTri.HangMuc h : d.getDsHangMuc()) {
@@ -335,13 +386,20 @@ public class KhamBenh_BUS {
                     kiemTraPhamViDichVu(dv, d);
                     ChiDinhDichVu n = new ChiDinhDichVu(ma, d.getMaDichVu());
                     n.setDichVu(dv);
-                    n.setSoLuong(d.getSoLuong());
+                    int soLuong = switch (dv.getPhamViApDung()) {
+                        case THEO_RANG -> (int) java.util.Arrays.stream(d.getSoRang().split(",")).map(String::trim).distinct().count();
+                        case TOAN_CANH -> 1;
+                        case LINH_HOAT -> d.getSoLuong();
+                    };
+                    n.setSoLuong(soLuong);
                     n.setSoRang(d.getSoRang());
                     n.setDonViTinh(dv.getDonViTinh());
                     n.setHangMuc(d.getHangMuc());
                     n.setDsGhiNhan(d.getDsGhiNhan());
                     n.setDonGia(dvCu.containsKey(d.getMaDichVu()) ? dvCu.get(d.getMaDichVu()).getDonGia()
                             : dv.getDonGiaNiemYet());
+                    kiemTraChiTietRang(con, s, d, dvCu.get(d.getMaDichVu()));
+                    d.getChiTietRang().forEach((rang, chiTiet) -> n.getChiTietRang().put(rang, chiTiet.saoChep()));
                     if (HoaDon_BUS.MA_DICH_VU_PHI_KHAM.equals(d.getMaDichVu()) && pk.getMaHoaDonPhiKham() != null)
                         n.setDonGia(donGiaTrongLuot(pk, dv));
                     dvLuu.add(n);
@@ -356,6 +414,7 @@ public class KhamBenh_BUS {
                 data.setMaHoSo(HoSoBenhAn_BUS.taoHoSoNeuChuaCo(con, pk.getMaBenhNhan(), data.getTienSuTaiLanKham()));
                 if (PhieuKham_DAO.luuChuyenMon(con, data, s.getMaNhanVien(), hoanTat) != 1)
                     throw new IllegalArgumentException(MaThongBao.BS01);
+                dao.Sql.update(con,"UPDATE PhieuKham SET tenDonThuoc=? WHERE maPhieuKham=?",chuanHoa(data.getTenDonThuoc()),ma);
                 KeHoachDieuTri_DAO.xoaLienKetPhi(con, ma);
                 ChiDinhDichVu_DAO.xoaTheoPhieu(con, ma);
                 for (GhiNhanKham g : dsG) {
@@ -398,6 +457,12 @@ public class KhamBenh_BUS {
                     n.setThuoc(danhMucThuoc.get(t.getMaThuoc()));
                     ChiTietCapThuoc_DAO.themChiTiet(con, n);
                 }
+                if (hoanTat) {
+                    BigDecimal tong=SoThu_BUS.phatHanh(con,pk,dvLuu,giaRang);
+                    if(daXacNhan!=null && daXacNhan.compareTo(tong)!=0)
+                        throw new IllegalStateException("Đơn giá vừa thay đổi. Tải lại phiếu và xác nhận tổng tiền mới.");
+                    DieuHanh_BUS.henTaiKham(con,pk,data.getNgayHenTiep());
+                }
                 if (hoanTat)
                     GhiNhanKham_DAO.ghiNhatKy(con, ma, s.getMaNhanVien(), "HOAN_TAT", null, null);
                 con.commit();
@@ -426,6 +491,88 @@ public class KhamBenh_BUS {
     public static void hoanTat(SessionContext s, String ma) {
         PhieuKham pk = layPhieuCuaToi(s, ma);
         luuKham(s, pk, layGhiNhan(s, ma), layChiDinhCuaToi(s, ma), layThuocCapCuaToi(s, ma), true);
+    }
+
+    private static void kiemTraChiTietRang(Connection con, SessionContext s, ChiDinhDichVu d,
+            ChiDinhDichVu cu) throws SQLException {
+        if (d.getChiTietRang().isEmpty()) {
+            if (cu != null && cu.isChiTietDaLuu())
+                throw new IllegalArgumentException("Cần giữ chi tiết từng răng của dịch vụ.");
+            return;
+        }
+        Set<String> rang = rong(d.getSoRang()) ? Set.of("")
+                : new HashSet<>(java.util.Arrays.asList(d.getSoRang().split(",")));
+        if (!rang.equals(d.getChiTietRang().keySet()))
+            throw new IllegalArgumentException("Danh sách răng và đơn giá chưa khớp.");
+        for (var entry : d.getChiTietRang().entrySet()) {
+            var r = entry.getValue();
+            if (r == null || !entry.getKey().equals(r.getRang()))
+                throw new IllegalArgumentException("Chi tiết không khớp mã răng.");
+            java.util.UUID.fromString(r.getMaKeHoach());
+            var nguon = dao.Sql.query(con, "SELECT r.maPhieuKham,p.maBenhNhan,r.maDichVu,r.soRang,r.trangThai FROM ChiTietDieuTriRang r WITH(UPDLOCK,HOLDLOCK) JOIN PhieuKham p ON p.maPhieuKham=r.maPhieuKham WHERE r.maKeHoach=? AND r.maPhieuKham<>?", r.getMaKeHoach(),d.getMaPhieuKham()).rows();
+            for (var dong : nguon) {
+                if (!d.getPhieuKham().getMaBenhNhan().equals(dong.get(1)) || !d.getMaDichVu().equals(dong.get(2)) || !r.getRang().equals(dong.get(3)))
+                    throw new IllegalArgumentException("Kế hoạch thuộc bệnh nhân hoặc thủ thuật khác.");
+                if (dong.get(4).equals("XONG")) throw new IllegalArgumentException("Thủ thuật này đã hoàn thành ở lượt " + dong.get(0));
+            }
+            if (r.getGia() == null || r.getGia().signum() < 0 || r.getGia().scale() > 2
+                    || r.getGia().precision() > 18 || r.getTrangThai() == null)
+                throw new IllegalArgumentException("Kiểm tra đơn giá và tình trạng điều trị từng răng.");
+            gioiHan(r.getTinhTrang(), 1000);
+            var truoc = cu == null ? null : cu.getChiTietRang().get(r.getRang());
+            if (truoc != null && !truoc.getMaKeHoach().equals(r.getMaKeHoach()))
+                throw new IllegalArgumentException("Mã kế hoạch đã lưu phải được giữ nguyên.");
+            var lichSu = truoc == null ? List.<entity.DieuTriRang.TienTrinh>of() : truoc.getTienTrinh();
+            if (r.getTienTrinh().size() < lichSu.size()
+                    || !r.getTienTrinh().subList(0, lichSu.size()).equals(lichSu))
+                throw new IllegalArgumentException("Giữ các lần điều trị đã lưu, thêm lần cập nhật mới.");
+            var moi = r.getTienTrinh().subList(lichSu.size(), r.getTienTrinh().size());
+            if (moi.isEmpty() && truoc != null && r.getTrangThai() != truoc.getTrangThai())
+                throw new IllegalArgumentException("Thêm ngày điều trị để thay đổi trạng thái đã lưu.");
+            if (!moi.isEmpty() && moi.getLast().trangThai() != r.getTrangThai())
+                throw new IllegalArgumentException("Trạng thái phải khớp cập nhật điều trị mới nhất.");
+            LocalDate ngayCuoi = lichSu.stream().map(entity.DieuTriRang.TienTrinh::ngay)
+                    .max(LocalDate::compareTo).orElse(null);
+            Set<String> maTienTrinh = new HashSet<>();
+            for (var t : r.getTienTrinh()) {
+                java.util.UUID.fromString(t.id());
+                if (!maTienTrinh.add(t.id()) || t.trangThai() == null)
+                    throw new IllegalArgumentException("Tiến trình bị trùng hoặc thiếu trạng thái.");
+                gioiHan(t.ghiChu(), 2000);
+                if (lichSu.contains(t)) continue;
+                if (t.ngay() == null || t.ngay().isAfter(LocalDate.now())
+                        || (ngayCuoi != null && t.ngay().isBefore(ngayCuoi)) || !s.getMaNhanVien().equals(t.nguoiGhi())
+                        || dao.Sql.one(con, "SELECT maNhanVien FROM NhanVien WHERE maNhanVien=? AND chucVu='BAC_SI' AND conLamViec=1", t.bacSi()) == null)
+                    throw new IllegalArgumentException("Ngày cập nhật không được trước tiến trình đã ghi hoặc sau hôm nay; chọn bác sĩ đang làm việc.");
+                ngayCuoi = t.ngay();
+            }
+        }
+    }
+
+    public static List<ChiDinhDichVu> keHoachConLai(SessionContext s,String maPhieu) {
+        var pk=layPhieuCuaToi(s,maPhieu);
+        var ketQua=new ArrayList<ChiDinhDichVu>();
+        var cacPhieu=dao.Sql.read("""
+            SELECT DISTINCT r.maPhieuKham FROM ChiTietDieuTriRang r JOIN PhieuKham p ON p.maPhieuKham=r.maPhieuKham
+            WHERE p.maBenhNhan=? AND p.trangThai='HOAN_TAT' AND r.maPhieuKham<>? AND r.trangThai IN ('CHO','DANG')
+              AND NOT EXISTS(SELECT 1 FROM ChiTietDieuTriRang x JOIN PhieuKham px ON px.maPhieuKham=x.maPhieuKham
+                WHERE x.maKeHoach=r.maKeHoach AND (px.thoiDiemTiepNhan>p.thoiDiemTiepNhan
+                OR (px.thoiDiemTiepNhan=p.thoiDiemTiepNhan AND px.maPhieuKham>p.maPhieuKham)))
+            """,pk.getMaBenhNhan(),maPhieu);
+        for(var row:cacPhieu.rows()) for(var d:ChiDinhDichVu_DAO.layTheoPhieu(row.getFirst())) {
+            var moi=new ChiDinhDichVu(maPhieu,d.getMaDichVu());
+            moi.setDichVu(d.getDichVu());moi.setDonGia(d.getDonGia());moi.setDonViTinh(d.getDonViTinh());
+            for(var r:d.getChiTietRang().values()) {
+                if(r.getTrangThai()!=entity.DieuTriRang.TrangThai.CHO && r.getTrangThai()!=entity.DieuTriRang.TrangThai.DANG) continue;
+                String moiNhat=dao.Sql.read("SELECT TOP 1 r.maPhieuKham FROM ChiTietDieuTriRang r JOIN PhieuKham p ON p.maPhieuKham=r.maPhieuKham WHERE r.maKeHoach=? ORDER BY p.thoiDiemTiepNhan DESC,p.maPhieuKham DESC",r.getMaKeHoach()).rows().getFirst().getFirst();
+                if(!moiNhat.equals(row.getFirst())) continue;
+                var copy=r.saoChep();copy.getTienTrinh().clear();moi.getChiTietRang().put(copy.getRang(),copy);
+            }
+            if(!moi.getChiTietRang().isEmpty()) {
+                moi.setSoRang(String.join(",",moi.getChiTietRang().keySet()));moi.setSoLuong(moi.getChiTietRang().size());ketQua.add(moi);
+            }
+        }
+        return ketQua;
     }
 
     public static void boSungSauHoanTat(SessionContext s, String ma, String lyDo, String noiDung) {
@@ -477,6 +624,7 @@ public class KhamBenh_BUS {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         if (!laRangHopLe(rang))
             throw new IllegalArgumentException(MaThongBao.BS02);
+        kiemTraBenhNhan(s,benhNhan);
         return GhiNhanKham_DAO.lichSuRang(benhNhan, rang);
     }
 

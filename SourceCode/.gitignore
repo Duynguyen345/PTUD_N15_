@@ -1,0 +1,19 @@
+# Machine-local configuration and credentials
+/src/db.properties
+**/db.properties
+.env
+.env.local
+
+# Build outputs and local tools
+/target/
+/.tools/
+/tools/.cache/
+*.class
+*.jar
+*.log
+*.pid
+*.bak
+
+# IDE files
+.idea/
+.vscode/

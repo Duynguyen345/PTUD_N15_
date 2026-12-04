@@ -93,7 +93,7 @@ public class ChiTietCapThuoc {
 
     public String getHuongDanString() {
         return java.util.stream.Stream
-                .of(hamLuongDangDung, lieuMoiLan == null ? null : "Liều/lần: " + lieuMoiLan, duongDung,
+                .of(hamLuongDangDung, lieuMoiLan == null || lieuMoiLan.isBlank() ? null : "Liều/lần: " + lieuMoiLan, duongDung,
                         soLanNgay == null ? null : soLanNgay + " lần/ngày",
                         soNgay == null ? null : soNgay + " ngày",
                         buoiDung, ghiChuCapThuoc)
