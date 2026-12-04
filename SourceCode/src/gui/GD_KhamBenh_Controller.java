@@ -1,530 +1,142 @@
 package gui;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.time.LocalDate;
+import bus.*;
+import dao.Sql;
+import entity.*;
 import javafx.fxml.FXML;
-import javafx.collections.FXCollections;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.CheckBox;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
-import javafx.scene.control.Dialog;
-import javafx.scene.control.Label;
-import javafx.scene.control.Spinner;
-import javafx.scene.control.SplitPane;
-import javafx.geometry.Orientation;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TextArea;
-import javafx.scene.control.TextInputControl;
-import javafx.scene.control.TitledPane;
-import javafx.scene.control.Tooltip;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.input.KeyCode;
+import javafx.collections.*;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
 import javafx.stage.Window;
-import bus.HoSoBenhAn_BUS;
-import bus.KetQuaKham_BUS;
-import bus.KhamBenh_BUS;
-import bus.PhieuKham_BUS;
-import entity.BenhNhan;
-import entity.ChiDinhDichVu;
-import entity.ChiTietCapThuoc;
-import entity.GhiNhanKham;
-import entity.HoSoBenhAn;
-import entity.KetQuaKham;
-import entity.PhieuKham;
-import entity.TrangThaiPhieuKham;
 import main.App;
-import util.AlertUtil;
-import util.FormatUtil;
-import util.MaThongBao;
+import util.*;
+import java.util.*;
+import java.time.*;
+import java.math.BigDecimal;
 
 public class GD_KhamBenh_Controller {
-    @FXML
-    private TableView<PhieuKham> table_danhSach, table_lichSu;
-    @FXML
-    private TableView<DongKham> table_ghiNhan;
-    private final List<GhiNhanKham> dsGhiNhan = new ArrayList<>();
-    private final javafx.collections.ObservableList<ChiDinhDichVu> dsChiDinh = FXCollections.observableArrayList();
-    @FXML
-    private TableView<ChiTietCapThuoc> table_thuoc;
-    @FXML
-    private Label lb_bn, lb_trangThai, lb_daLuu, lb_diUng, lb_tongDichVu;
-    @FXML
-    private TextArea ta_tienSu, ta_diUng, ta_thuocDangDung, ta_trieuChung, ta_chanDoan, ta_danDo,
-            ta_thuocTuMua, ta_lichSu;
-    @FXML
-    private DatePicker dp_ngay, dp_hen;
-    @FXML
-    private Button btn_luu, btn_hoanTat;
-    @FXML
-    private javafx.scene.layout.VBox pn_keThuoc;
-    @FXML
-    private SplitPane split_donThuoc;
-    private boolean thuocDangNhap;
-    @FXML
-    private BorderPane pn_chiTiet;
-    @FXML
-    private GD_KeHoachDieuTri_Controller keHoachController;
+    @FXML private BorderPane pn_noiDung,pn_chiTiet;
+    @FXML private VBox pn_danhSach,pn_dieuTri;
+    @FXML private TableView<PhieuKham> table_danhSach,table_donThuoc,table_lichSu;
+    @FXML private Label lb_bn,lb_thongTin,lb_trangThai,lb_daLuu,lb_hangCho,lb_diUng;
+    @FXML private Button btn_luu,btn_hoanTat,btn_batDau,btn_donThuoc,btn_thongTin,btn_lichHen;
+    @FXML private DatePicker dp_ngay;
+    @FXML private TextArea ta_chanDoan,ta_danDo,ta_lichSu;
+    private final List<GhiNhanKham> dsGhiNhan=new ArrayList<>();
+    private final ObservableList<ChiDinhDichVu> dsChiDinh=FXCollections.observableArrayList();
+    private final List<ChiTietCapThuoc> dsThuoc=new ArrayList<>();
     private PhieuKham phieu;
-    private boolean dangNap, daSua;
-    private int trangLichSu;
-
-    private Window owner() {
-        return pn_chiTiet.getScene().getWindow();
-    }
-
-    private boolean duocSua() {
-        return phieu != null && phieu.getTrangThai() == TrangThaiPhieuKham.DANG_KHAM;
-    }
-
-    @FXML
-    private void initialize() {
-        BacSiDialog.cot(table_danhSach, "STT", p -> String.valueOf(p.getSoThuTu()), 48);
-        table_danhSach.getColumns().getFirst().setMinWidth(40);
-        table_danhSach.getColumns().getFirst().setMaxWidth(40);
-        TableColumn<PhieuKham, String> cotBenhNhan = new TableColumn<>("Bệnh nhân");
-        cotBenhNhan.setPrefWidth(150);
-        cotBenhNhan.setCellValueFactory(v -> new javafx.beans.property.SimpleStringProperty(v.getValue().getTenBenhNhan()));
-        cotBenhNhan.setCellFactory(c -> new TableCell<>() {
-            @Override
-            protected void updateItem(String ten, boolean trong) {
-                super.updateItem(ten, trong);
-                setText(trong ? null : ten);
-                setTooltip(trong || ten == null ? null : new Tooltip(ten));
-            }
+    private DieuTriView dieuTri;
+    private boolean dangNap,daSua;
+    private int trangLichSu,trangDonThuoc;
+    private Window owner(){return pn_chiTiet.getScene().getWindow();}
+    private boolean duocSua(){return phieu!=null&&phieu.getTrangThai()==TrangThaiPhieuKham.DANG_KHAM;}
+    private void dirty(){if(!dangNap&&duocSua()){daSua=true;lb_daLuu.setText("Có thay đổi chưa lưu");}}
+    public boolean choPhepRoi(){return !daSua||AlertUtil.xacNhan("Các thay đổi chưa được lưu. Rời phiếu khám này?");}
+    @FXML private void initialize(){
+        BacSiUI.table(table_danhSach,"Chưa có phiếu. Kiểm tra lịch trực và phiếu tiếp nhận của lễ tân.");table_danhSach.setFixedCellSize(96);
+        BacSiDialog.cot(table_danhSach,"STT",p->Integer.toString(p.getSoThuTu()),45);
+        BacSiDialog.cot(table_danhSach,"Bệnh nhân / mã phiếu",p->p.getTenBenhNhan()+"\n"+p.getMaBenhNhan()+"\n"+p.getMaPhieuKham(),210);
+        table_danhSach.getSelectionModel().selectedItemProperty().addListener((o,old,p)->{
+            if(dangNap||p==null)return;if(!choPhepRoi()){dangNap=true;table_danhSach.getSelectionModel().select(old);dangNap=false;return;}thucHien(()->napPhieu(p.getMaPhieuKham()));
         });
-        table_danhSach.getColumns().add(cotBenhNhan);
-        BacSiDialog.cotTrangThaiPhieu(table_danhSach);
-        TableColumn<PhieuKham, ?> cotTrangThai = table_danhSach.getColumns().getLast();
-        cotTrangThai.setMinWidth(110);
-        cotTrangThai.setMaxWidth(110);
-        table_danhSach.setFixedCellSize(48);
-        table_danhSach.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table_danhSach.setPlaceholder(new Label("Chưa có phiếu được phân công trong ngày"));
-        table_danhSach.getSelectionModel().selectedItemProperty().addListener((o, cu, moi) -> {
-            if (dangNap || moi == null)
-                return;
-            if (!choPhepRoi()) {
-                dangNap = true;
-                table_danhSach.getSelectionModel().select(cu);
-                dangNap = false;
-                return;
-            }
-            thucHien(() -> napPhieu(moi.getMaPhieuKham()));
+        BacSiUI.table(table_donThuoc,"Chưa có đơn thuốc. Thêm đơn thuốc cho lượt khám đang thực hiện.");
+        BacSiDialog.cot(table_donThuoc,"Ngày điều trị",p->FormatUtil.ngay(p.getNgayKham()),120);
+        BacSiDialog.cot(table_donThuoc,"Mã đơn thuốc",p->"DT-"+p.getMaPhieuKham(),190);
+        BacSiDialog.cot(table_donThuoc,"Tên đơn thuốc",p->Objects.toString(p.getTenDonThuoc(),"Đơn thuốc theo lượt khám"),280);
+        BacSiDialog.cot(table_donThuoc,"Bác sĩ kê đơn",PhieuKham::getTenBacSi,170);
+        BacSiUI.actions(table_donThuoc,"Thao tác",195,p->{
+            var print=BacSiUI.link("Xem / in",()->inDon(p));var edit=BacSiUI.link("Sửa",this::suaDonThuoc);var del=BacSiUI.link("Bỏ",this::xoaDonThuoc);
+            boolean enabled=duocSua()&&phieu.getMaPhieuKham().equals(p.getMaPhieuKham());edit.setDisable(!enabled);del.setDisable(!enabled);return new HBox(4,print,edit,del);
         });
-        BacSiDialog.cot(table_ghiNhan, "Răng / vùng",
-                d -> d.ghiNhan == null ? Objects.toString(d.dichVu.getFirst().getSoRang(), "")
-                        : d.ghiNhan.getViTriString(),
-                105);
-        BacSiDialog.cot(table_ghiNhan, "Chẩn đoán", d -> d.ghiNhan == null ? "" : d.ghiNhan.getChanDoan(), 155);
-        BacSiDialog.cot(table_ghiNhan, "Điều trị / thực hiện",
-                d -> d.ghiNhan == null ? "" : d.ghiNhan.getNoiDung(), 190);
-        cotDichVu("Dịch vụ", ChiDinhDichVu::getTenDichVu, 230);
-        cotDichVu("SL", d -> d.getSoLuong() + " " + Objects.toString(d.getDonViTinh(), ""), 85);
-        cotDichVu("Đơn giá", d -> FormatUtil.tien(d.getDonGia()), 115);
-        cotDichVu("Thành tiền", d -> FormatUtil.tien(d.getThanhTien()), 130);
-        // Giữ cột đủ đọc; cửa sổ hẹp cuộn ngang thay vì ép số tiền và đơn vị.
-        table_ghiNhan.getColumns().forEach(c -> c.setMinWidth(c.getPrefWidth()));
-        table_ghiNhan.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        table_ghiNhan.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2)
-                suaGhiNhan();
-        });
-        dsChiDinh.addListener((javafx.collections.ListChangeListener<ChiDinhDichVu>) c -> hienTongDichVu());
-        table_thuoc.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        BacSiDialog.cot(table_thuoc, "Thuốc", ChiTietCapThuoc::getTenThuoc, 145);
-        BacSiDialog.cot(table_thuoc, "Số lượng", t -> t.getSoLuong() + " " + t.getDonViTinh(), 100);
-        BacSiDialog.cot(table_thuoc, "Cách dùng", ChiTietCapThuoc::getHuongDanString, 270);
-        BacSiDialog.cot(table_lichSu, "Ngày", p -> FormatUtil.ngay(p.getNgayKham()), 100);
-        BacSiDialog.cot(table_lichSu, "Bác sĩ", PhieuKham::getTenBacSi, 160);
-        BacSiDialog.cot(table_lichSu, "Nhận định", PhieuKham::getChanDoan, 260);
-        table_lichSu.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> {
-            if (b != null)
-                thucHien(() -> ta_lichSu.setText(chiTiet(b)));
-        });
-        for (TextArea a : List.of(ta_tienSu, ta_diUng, ta_thuocDangDung, ta_trieuChung, ta_chanDoan, ta_danDo,
-                ta_thuocTuMua))
-            a.textProperty().addListener((o, x, y) -> danhDauSua());
-        ta_diUng.textProperty().addListener((o, a, b) -> {
-            if (!dangNap)
-                lb_diUng.setText("Dị ứng: " + (b == null || b.isBlank() ? "Chưa khai thác" : b));
-        });
-        dp_hen.valueProperty().addListener((o, a, b) -> danhDauSua());
-        BacSiDialog.dinhDangNgay(dp_ngay);
-        BacSiDialog.dinhDangNgay(dp_hen);
-        dp_ngay.setValue(LocalDate.now());
-        pn_chiTiet.setDisable(true);
-        pn_chiTiet.setOnKeyPressed(e -> {
-            if (e.isControlDown() && e.getCode() == KeyCode.S) {
-                luu();
-                e.consume();
-            }
-        });
-        split_donThuoc.widthProperty().addListener((o, cu, moi) -> {
-            Orientation huong = moi.doubleValue() < 760 ? Orientation.VERTICAL : Orientation.HORIZONTAL;
-            if (split_donThuoc.getOrientation() != huong) {
-                split_donThuoc.setOrientation(huong);
-                // Khi xếp dọc, cuộn cả trang để form không bị cắt thành nửa khung.
-                split_donThuoc.setMinHeight(huong == Orientation.VERTICAL ? 940 : 0);
-                split_donThuoc.setDividerPositions(huong == Orientation.VERTICAL ? 0.60 : 0.52);
-            }
-        });
+        BacSiUI.table(table_lichSu,"Chưa có lịch sử khám");
+        BacSiDialog.cot(table_lichSu,"Ngày khám",p->FormatUtil.ngay(p.getNgayKham()),110);
+        BacSiDialog.cot(table_lichSu,"Mã phiếu",PhieuKham::getMaPhieuKham,180);
+        BacSiDialog.cot(table_lichSu,"Bác sĩ",PhieuKham::getTenBacSi,180);
+        BacSiDialog.cot(table_lichSu,"Chẩn đoán",PhieuKham::getChanDoan,350);
+        table_lichSu.getSelectionModel().selectedItemProperty().addListener((o,a,b)->{if(b!=null)thucHien(()->ta_lichSu.setText(chiTiet(b)));});
+        ta_chanDoan.textProperty().addListener((o,a,b)->dirty());ta_danDo.textProperty().addListener((o,a,b)->dirty());
+        BacSiDialog.dinhDangNgay(dp_ngay);dp_ngay.setValue(LocalDate.now());
+        dieuTri=new DieuTriView(dsChiDinh,dsGhiNhan,this::dirty);pn_dieuTri.getChildren().setAll(dieuTri);
+        pn_chiTiet.setOnKeyPressed(e->{if(e.isControlDown()&&e.getCode()==javafx.scene.input.KeyCode.S){luu();e.consume();}});
         taiLai();
     }
-
-    private void danhDauSua() {
-        if (!dangNap && duocSua()) {
-            daSua = true;
-            lb_daLuu.setText("");
+    @FXML private void doiDanhSach(){pn_noiDung.setLeft(pn_noiDung.getLeft()==null?pn_danhSach:null);}
+    @FXML private void taiLai(){if(!choPhepRoi())return;thucHien(()->{
+        dangNap=true;try{var day=BangNghiepVu.date(dp_ngay);table_danhSach.getItems().setAll(KhamBenh_BUS.danhSachKhamCuaToi(App.session,day));
+            phieu=null;daSua=false;pn_chiTiet.setDisable(true);btn_batDau.setDisable(true);lb_bn.setText("Chọn bệnh nhân để bắt đầu khám");lb_thongTin.setText("Danh sách theo thứ tự tiếp nhận của lễ tân");lb_trangThai.setText("");lb_daLuu.setText("");
+            boolean shift=!Sql.read("SELECT 1 FROM LichLam WHERE maNhanVien=? AND ngay=? AND ca=?",App.session.getMaNhanVien(),LocalDate.now(),TiepNhan_BUS.caLuc(LocalTime.now())).rows().isEmpty();
+            lb_hangCho.setText(table_danhSach.getItems().size()+" phiếu · "+(shift?"Đã có lịch trực hiện tại":"Chưa phân ca hiện tại"));
+        }finally{dangNap=false;}
+    });}
+    @FXML private void caDangMo(){if(!choPhepRoi())return;thucHien(()->{
+        var rows=Sql.read("SELECT TOP 1 maPhieuKham,ngayKham FROM PhieuKham WHERE maNhanVien=? AND trangThai='DANG_KHAM' ORDER BY ngayKham,thoiDiemTiepNhan",App.session.getMaNhanVien()).rows();
+        if(rows.isEmpty())throw new IllegalArgumentException("Bạn không có ca đang khám.");dp_ngay.setValue(LocalDate.parse(rows.getFirst().get(1)));taiLai();
+        table_danhSach.getItems().stream().filter(p->p.getMaPhieuKham().equals(rows.getFirst().getFirst())).findFirst().ifPresent(table_danhSach.getSelectionModel()::select);
+    });}
+    private void napPhieu(String id){dangNap=true;try{
+        phieu=KhamBenh_BUS.layPhieuCuaToi(App.session,id);var bn=KhamBenh_BUS.layBenhNhan(App.session,phieu.getMaBenhNhan());
+        lb_bn.setText(bn.getHoTen()+"   ·   "+bn.getMaBenhNhan());lb_thongTin.setText("Phiếu "+id+"   ·   "+FormatUtil.ngay(phieu.getNgayKham())+"   ·   "+phieu.getTenPhong()+"   ·   Bác sĩ "+phieu.getTenBacSi());
+        lb_trangThai.setText(phieu.getTrangThai().toString());lb_diUng.setText("Dị ứng: "+Objects.toString(phieu.getDiUngTaiLanKham(),Objects.toString(bn.getTienSuDiUng(),"Chưa khai thác")));
+        dsGhiNhan.clear();dsGhiNhan.addAll(KhamBenh_BUS.layGhiNhan(App.session,id));dsChiDinh.setAll(KhamBenh_BUS.layChiDinhCuaToi(App.session,id));
+        for(var d:dsChiDinh)d.setDsGhiNhan(d.getDsGhiNhan().stream().map(ref->dsGhiNhan.stream().filter(g->Objects.equals(g.getMaGhiNhan(),ref.getMaGhiNhan())).findFirst().orElse(ref)).toList());
+        dsThuoc.clear();dsThuoc.addAll(KhamBenh_BUS.layThuocCapCuaToi(App.session,id));ta_chanDoan.setText(Objects.toString(phieu.getChanDoan(),""));ta_danDo.setText(Objects.toString(phieu.getDanDo(),""));
+        dieuTri.nap(phieu);pn_chiTiet.setDisable(false);ta_chanDoan.setEditable(duocSua());ta_danDo.setEditable(duocSua());
+        for(var b:List.of(btn_luu,btn_hoanTat,btn_donThuoc,btn_thongTin,btn_lichHen))b.setDisable(!duocSua());
+        btn_batDau.setDisable(phieu.getTrangThai()!=TrangThaiPhieuKham.CHO_KHAM||!phieu.getNgayKham().equals(LocalDate.now()));
+        trangLichSu=0;trangDonThuoc=0;taiLichSu();taiDonThuoc();daSua=false;lb_daLuu.setText(duocSua()?"Đang khám · Có thể chỉnh sửa":"Chờ nhận khám · Chỉ xem");
+    }finally{dangNap=false;}}
+    @FXML private void batDauKham(){var p=table_danhSach.getSelectionModel().getSelectedItem();if(p==null||!choPhepRoi())return;thucHien(()->{HangCho_BUS.tiepNhanVaoKham(App.session,p.getMaPhieuKham());p.setTrangThai(TrangThaiPhieuKham.DANG_KHAM);napPhieu(p.getMaPhieuKham());table_danhSach.refresh();pn_noiDung.setLeft(null);});}
+    private void syncInput(){
+        var diagnosis=ta_chanDoan.getText().trim();if(diagnosis.isBlank()){
+            var parts=new LinkedHashSet<String>();for(var g:dsGhiNhan)if(g.getChanDoan()!=null&&!g.getChanDoan().isBlank())parts.add(g.getChanDoan());
+            dsChiDinh.stream().flatMap(d->d.getChiTietRang().values().stream()).map(DieuTriRang::getTinhTrang).filter(t->t!=null&&!t.isBlank()).forEach(parts::add);diagnosis=String.join("; ",parts);
+        }phieu.setChanDoan(diagnosis);phieu.setDanDo(ta_danDo.getText());
+    }
+    @FXML private void luu(){thucHien(()->luuPhieu(false));}
+    @FXML private void hoanTat(){thucHien(()->luuPhieu(true));}
+    private boolean luuPhieu(boolean finish){
+        if(!duocSua())return false;syncInput();BigDecimal total=null;
+        if(finish){var lines=SoThu_BUS.tachDong(dsChiDinh);total=SoThu_BUS.tongChuyen(App.session,phieu,lines,Map.of());
+            var ok=new ButtonType("Lưu và chuyển quầy",ButtonBar.ButtonData.OK_DONE);var back=new ButtonType("Tiếp tục khám",ButtonBar.ButtonData.CANCEL_CLOSE);
+            var alert=new Alert(Alert.AlertType.CONFIRMATION,phieu.getTenBenhNhan()+" · "+phieu.getMaBenhNhan()+"\nPhiếu "+phieu.getMaPhieuKham()+"\n"+lines.size()+" dòng thủ thuật hoàn thành\nKhoản chuyển thu: "+FormatUtil.tien(total)+"\n\nSau khi chuyển, kết quả lượt khám sẽ được khóa. Kế hoạch chưa thực hiện được giữ cho lần sau.",back,ok);
+            alert.initOwner(owner());alert.setHeaderText("Gửi kết quả khám sang quầy thanh toán");if(alert.showAndWait().orElse(back)!=ok)return false;
         }
+        KhamBenh_BUS.luuKham(App.session,phieu,new ArrayList<>(dsGhiNhan),new ArrayList<>(dsChiDinh),new ArrayList<>(dsThuoc),finish,Map.of(),total);
+        daSua=false;String id=phieu.getMaPhieuKham();
+        if(finish){taiLai();pn_noiDung.setLeft(pn_danhSach);lb_daLuu.setText("Đã gửi phiếu "+id+" sang lễ tân");}else{napPhieu(id);lb_daLuu.setText("Đã lưu kết quả khám");}return true;
     }
-
-    public boolean choPhepRoi() {
-        return !(daSua || thuocDangNhap) || AlertUtil.xacNhan(MaThongBao.BS09);
-    }
-
-    @FXML
-    private void taiLai() {
-        if (!choPhepRoi())
-            return;
-        thucHien(() -> {
-            dangNap = true;
-            table_danhSach.setItems(FXCollections.observableArrayList(KhamBenh_BUS.danhSachKhamCuaToi(App.session,
-                    dp_ngay.getValue() == null ? LocalDate.now() : dp_ngay.getValue())));
-            phieu = null;
-            thuocDangNhap = false;
-            pn_keThuoc.getChildren().clear();
-            daSua = false;
-            pn_chiTiet.setDisable(true);
-            lb_bn.setText("Chọn phiếu được phân công");
-            lb_trangThai.setText("");
-            lb_daLuu.setText("");
-            dangNap = false;
-        });
-    }
-
-    /** Chỉ là hàng hiển thị, không lưu xuống DB và không tạo chẩn đoán cho dữ liệu cũ. */
-    private static final class DongKham {
-        private final GhiNhanKham ghiNhan;
-        private final List<ChiDinhDichVu> dichVu;
-
-        private DongKham(GhiNhanKham ghiNhan, List<ChiDinhDichVu> dichVu) {
-            this.ghiNhan = ghiNhan;
-            this.dichVu = dichVu;
-        }
-    }
-
-    private void hienBangKham() {
-        List<DongKham> cacDong = new ArrayList<>();
-        for (GhiNhanKham g : dsGhiNhan)
-            cacDong.add(new DongKham(g, dsChiDinh.stream().filter(d -> d.getDsGhiNhan().contains(g)).toList()));
-        for (ChiDinhDichVu d : dsChiDinh)
-            if (d.getDsGhiNhan().isEmpty())
-                cacDong.add(new DongKham(null, List.of(d)));
-        table_ghiNhan.setItems(FXCollections.observableArrayList(cacDong));
-        hienTongDichVu();
-    }
-
-    // Các cột dịch vụ cùng hàng khám; model nghiệp vụ vẫn dùng ChiDinhDichVu của nhóm.
-    private void cotDichVu(String ten, java.util.function.Function<ChiDinhDichVu, String> hienThi, double rong) {
-        TableColumn<DongKham, DongKham> cot = new TableColumn<>(ten);
-        cot.setPrefWidth(rong);
-        cot.setCellValueFactory(d -> new javafx.beans.property.ReadOnlyObjectWrapper<>(d.getValue()));
-        cot.setCellFactory(c -> new TableCell<>() {
-            @Override
-            protected void updateItem(DongKham g, boolean trong) {
-                super.updateItem(g, trong);
-                setText(null);
-                setGraphic(null);
-                if (trong || g == null)
-                    return;
-                javafx.scene.layout.VBox noiDung = new javafx.scene.layout.VBox(2);
-                for (ChiDinhDichVu d : g.dichVu) {
-                    Label muc = new Label(hienThi.apply(d));
-                    muc.setWrapText(true);
-                    muc.setMinHeight(64);
-                    muc.setPrefHeight(64);
-                    muc.maxWidthProperty().bind(widthProperty().subtract(16));
-                    muc.setTooltip(new Tooltip(d.getTenDichVu() + " · " + d.getSoLuong() + " "
-                            + Objects.toString(d.getDonViTinh(), "") + " × " + FormatUtil.tien(d.getDonGia())));
-                    noiDung.getChildren().add(muc);
-                }
-                setGraphic(noiDung);
-            }
-        });
-        table_ghiNhan.getColumns().add(cot);
-    }
-
-    private void hienTongDichVu() {
-        java.math.BigDecimal tong = dsChiDinh.stream().map(ChiDinhDichVu::getThanhTien)
-                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
-        lb_tongDichVu.setText("Tổng dịch vụ: " + FormatUtil.tien(tong));
-        if (dsChiDinh.stream().anyMatch(d -> d.getDsGhiNhan().size() > 1))
-            lb_tongDichVu.setText(lb_tongDichVu.getText() + " · Dịch vụ dùng chung giữa các dòng được tính một lần.");
-    }
-
-    private void napPhieu(String ma) {
-        dangNap = true;
-        try {
-            phieu = KhamBenh_BUS.layPhieuCuaToi(App.session, ma);
-            pn_chiTiet.setDisable(false);
-            BenhNhan bn = KhamBenh_BUS.layBenhNhan(App.session, phieu.getMaBenhNhan());
-            HoSoBenhAn hs = HoSoBenhAn_BUS.layTheoBenhNhan(App.session, phieu.getMaBenhNhan());
-            lb_bn.setText(phieu.getMaBenhNhan() + " · " + phieu.getTenBenhNhan() + " · " + phieu.getMaPhieuKham()
-                    + " · " + phieu.getTenPhong() + "\nBác sĩ: " + phieu.getTenBacSi() + " · Lý do: "
-                    + phieu.getLyDoKham());
-            lb_trangThai.setText(phieu.getTrangThai().toString());
-            lb_trangThai.getStyleClass().removeAll("badge-cho", "badge-dang", "badge-hoan");
-            lb_trangThai.getStyleClass().add(phieu.getTrangThai() == TrangThaiPhieuKham.HOAN_TAT ? "badge-hoan"
-                    : duocSua() ? "badge-dang" : "badge-cho");
-            lb_diUng.setText("Dị ứng: "
-                    + Objects.toString(phieu.getDiUngTaiLanKham(),
-                            Objects.toString(bn.getTienSuDiUng(), "Chưa khai thác"))
-                    + " · Thuốc đang dùng: " + Objects.toString(phieu.getThuocDangDung(), "Chưa khai thác"));
-            ta_tienSu.setText(phieu.getTienSuTaiLanKham() != null ? phieu.getTienSuTaiLanKham()
-                    : hs == null ? null : hs.getTienSuBenhLy());
-            ta_diUng.setText(phieu.getDiUngTaiLanKham() != null ? phieu.getDiUngTaiLanKham() : bn.getTienSuDiUng());
-            ta_thuocDangDung.setText(phieu.getThuocDangDung());
-            ta_trieuChung.setText(phieu.getTrieuChung());
-            ta_chanDoan.setText(phieu.getChanDoan());
-            ta_danDo.setText(phieu.getDanDo());
-            ta_thuocTuMua.setText(phieu.getGhiChuThuocTuMua());
-            dp_hen.setValue(phieu.getNgayHenTiep());
-            dsGhiNhan.clear();
-            dsGhiNhan.addAll(KhamBenh_BUS.layGhiNhan(App.session, ma));
-            dsChiDinh.setAll(KhamBenh_BUS.layChiDinhCuaToi(App.session, ma));
-            table_thuoc.setItems(FXCollections.observableArrayList(KhamBenh_BUS.layThuocCapCuaToi(App.session, ma)));
-            for (ChiDinhDichVu cd : dsChiDinh)
-                cd.setDsGhiNhan(cd.getDsGhiNhan().stream().map(ref -> dsGhiNhan.stream()
-                        .filter(g -> Objects.equals(g.getMaGhiNhan(), ref.getMaGhiNhan())).findFirst().orElse(ref))
-                        .toList());
-            for (TextArea a : List.of(ta_tienSu, ta_diUng, ta_thuocDangDung, ta_trieuChung, ta_chanDoan,
-                    ta_danDo, ta_thuocTuMua))
-                a.setEditable(duocSua());
-            dp_hen.setDisable(!duocSua());
-            btn_luu.setDisable(!duocSua());
-            btn_hoanTat.setDisable(!duocSua());
-            keHoachController.hienThi(phieu);
-            trangLichSu = 0;
-            taiLichSu();
-            moFormThuoc(null);
-            hienBangKham();
-            daSua = false;
-            lb_daLuu.setText("");
-        } finally {
-            dangNap = false;
-        }
-    }
-
-    @FXML
-    private void themGhiNhan() {
-        suaDongKham(null);
-    }
-
-    @FXML
-    private void suaGhiNhan() {
-        DongKham dong = table_ghiNhan.getSelectionModel().getSelectedItem();
-        if (dong == null || !duocSua())
-            return;
-        if (dong.ghiNhan != null) {
-            suaDongKham(dong.ghiNhan);
-        } else {
-            ChiDinhDichVu d = dong.dichVu.getFirst();
-            Spinner<Integer> sl = new Spinner<>(1, 9999, d.getSoLuong());
-            Dialog<Integer> hopThoai = BacSiDialog.tao(owner(), "Sửa dịch vụ",
-                    BacSiDialog.form(new Label(d.getTenDichVu()), new Label("Số lượng"), sl));
-            hopThoai.setResultConverter(b -> b == ButtonType.OK ? sl.getValue() : null);
-            hopThoai.showAndWait().ifPresent(n -> {
-                d.setSoLuong(n);
-                hienBangKham();
-                danhDauSua();
-            });
-        }
-    }
-
-    private void suaDongKham(GhiNhanKham cu) {
-        if (!duocSua())
-            return;
-        thucHien(() -> BacSiDialog.ghiNhan(owner(), cu, new ArrayList<>(dsGhiNhan), phieu.getMaPhieuKham(),
-                new ArrayList<>(dsChiDinh), dsChiDinh::setAll).ifPresent(g -> {
-                    if (cu == null)
-                        dsGhiNhan.add(g);
-                    else
-                        dsGhiNhan.set(dsGhiNhan.indexOf(cu), g);
-                    hienBangKham();
-                    table_ghiNhan.getSelectionModel().select(
-                            table_ghiNhan.getItems().stream().filter(d -> d.ghiNhan == g).findFirst().orElse(null));
-                    danhDauSua();
-                }));
-    }
-
-    @FXML
-    private void xoaGhiNhan() {
-        DongKham dong = table_ghiNhan.getSelectionModel().getSelectedItem();
-        if (!duocSua() || dong == null || !AlertUtil.xacNhan(MaThongBao.BS28))
-            return;
-        GhiNhanKham g = dong.ghiNhan;
-        if (g == null) {
-            dsChiDinh.removeAll(dong.dichVu);
-            hienBangKham();
-            danhDauSua();
-            return;
-        }
-        for (ChiDinhDichVu d : new ArrayList<>(dsChiDinh)) {
-            if (!d.getDsGhiNhan().contains(g))
-                continue;
-            d.setDsGhiNhan(d.getDsGhiNhan().stream().filter(x -> x != g).toList());
-            if (d.getDsGhiNhan().isEmpty())
-                dsChiDinh.remove(d);
-            else
-                d.setSoRang(String.join(",",
-                        d.getDsGhiNhan().stream().flatMap(x -> x.getDsRang().stream()).distinct().sorted().toList()));
-        }
-        dsGhiNhan.remove(g);
-        hienBangKham();
-        danhDauSua();
-    }
-
-    @FXML
-    private void themThuoc() {
-        if (!duocSua() || thuocDangNhap && !AlertUtil.xacNhan(MaThongBao.BS09))
-            return;
-        moFormThuoc(null);
-    }
-
-    @FXML
-    private void suaThuoc() {
-        ChiTietCapThuoc t = table_thuoc.getSelectionModel().getSelectedItem();
-        if (t != null && duocSua() && (!thuocDangNhap || AlertUtil.xacNhan(MaThongBao.BS09)))
-            moFormThuoc(t);
-    }
-
-    private void moFormThuoc(ChiTietCapThuoc cu) {
-        thuocDangNhap = false;
-        javafx.scene.layout.VBox box = BacSiDialog.formThuoc(owner(), phieu.getMaPhieuKham(), cu, t -> {
-            if (table_thuoc.getItems().stream().anyMatch(x -> x != cu && x.getMaThuoc().equals(t.getMaThuoc()))) {
-                AlertUtil.baoLoi(MaThongBao.BS06);
-                return;
-            }
-            if (cu == null)
-                table_thuoc.getItems().add(t);
-            else
-                table_thuoc.getItems().set(table_thuoc.getItems().indexOf(cu), t);
-            danhDauSua();
-            moFormThuoc(null);
-        }, this::themThuoc);
-        box.setDisable(!duocSua());
-        pn_keThuoc.getChildren().setAll(box);
-        theoDoiThuoc(box);
-    }
-
-    private void theoDoiThuoc(javafx.scene.Node node) {
-        Runnable sua = () -> {
-            if (!dangNap && duocSua()) {
-                thuocDangNhap = true;
-                lb_daLuu.setText("");
-            }
-        };
-        if (node instanceof TextInputControl t)
-            t.textProperty().addListener((o, a, b) -> sua.run());
-        if (node instanceof ComboBox<?> c) {
-            c.valueProperty().addListener((o, a, b) -> sua.run());
-            if (c.isEditable())
-                c.getEditor().textProperty().addListener((o, a, b) -> sua.run());
-        }
-        if (node instanceof Spinner<?> s)
-            s.valueProperty().addListener((o, a, b) -> sua.run());
-        if (node instanceof CheckBox c)
-            c.selectedProperty().addListener((o, a, b) -> sua.run());
-        if (node instanceof javafx.scene.Parent p)
-            for (javafx.scene.Node con : p.getChildrenUnmodifiable())
-                theoDoiThuoc(con);
-        if (node instanceof TitledPane t && t.getContent() != null)
-            theoDoiThuoc(t.getContent());
-    }
-
-    @FXML
-    private void xoaThuoc() {
-        if (duocSua() && table_thuoc.getSelectionModel().getSelectedItem() != null) {
-            if (thuocDangNhap && !AlertUtil.xacNhan(MaThongBao.BS09))
-                return;
-            table_thuoc.getItems().remove(table_thuoc.getSelectionModel().getSelectedItem());
-            moFormThuoc(null);
-            danhDauSua();
-        }
-    }
-
-    @FXML
-    private void luu() {
-        luu(false);
-    }
-
-    @FXML
-    private void hoanTat() {
-        if (duocSua() && AlertUtil.xacNhan(MaThongBao.BS29))
-            luu(true);
-    }
-
-    private void luu(boolean hoanTat) {
-        if (!duocSua())
-            return;
-        if (thuocDangNhap) {
-            AlertUtil.baoLoi(MaThongBao.BS26);
-            return;
-        }
-        thucHien(() -> {
-            dp_hen.commitValue();
-            phieu.setChanDoan(ta_chanDoan.getText());
-            phieu.setTrieuChung(ta_trieuChung.getText());
-            phieu.setTienSuTaiLanKham(ta_tienSu.getText());
-            phieu.setDiUngTaiLanKham(ta_diUng.getText());
-            phieu.setThuocDangDung(ta_thuocDangDung.getText());
-            phieu.setDanDo(ta_danDo.getText());
-            phieu.setGhiChuThuocTuMua(ta_thuocTuMua.getText());
-            phieu.setNgayHenTiep(dp_hen.getValue());
-            KhamBenh_BUS.luuKham(App.session, phieu, new ArrayList<>(dsGhiNhan), new ArrayList<>(dsChiDinh),
-                    new ArrayList<>(table_thuoc.getItems()), hoanTat);
-            daSua = false;
-            String ma = phieu.getMaPhieuKham();
-            if (hoanTat)
-                taiLai();
-            else
-                napPhieu(ma);
-            lb_daLuu.setText(hoanTat ? "Đã hoàn tất lượt khám" : "Đã lưu");
-        });
-    }
-
-    private void taiLichSu() {
-        if (phieu == null)
-            return;
-        table_lichSu.setItems(FXCollections
-                .observableArrayList(KhamBenh_BUS.lichSu(App.session, phieu.getMaBenhNhan(), null, null, trangLichSu)));
-        ta_lichSu.clear();
-    }
-
-    @FXML
-    private void lichSuTruoc() {
-        if (trangLichSu > 0) {
-            trangLichSu--;
-            thucHien(this::taiLichSu);
-        }
-    }
-
-    @FXML
-    private void lichSuSau() {
-        if (table_lichSu.getItems().size() == 30) {
-            trangLichSu++;
-            thucHien(this::taiLichSu);
-        }
-    }
-
+    @FXML private void chonChanDoan(){if(duocSua())DieuTriView.chonTinhTrang(owner(),ta_chanDoan.getText()).ifPresent(ta_chanDoan::setText);}
+    @FXML private void thongTinKham(){if(!duocSua())return;thucHien(()->{
+        var history=BacSiDialog.area(phieu.getTienSuTaiLanKham(),2);var allergy=BacSiDialog.area(phieu.getDiUngTaiLanKham(),2);var medication=BacSiDialog.area(phieu.getThuocDangDung(),2);var symptom=BacSiDialog.area(phieu.getTrieuChung(),2);
+        BacSiUI.dialog(owner(),"THÔNG TIN KHÁM",new VBox(8,new Label("Tiền sử"),history,new Label("Dị ứng"),allergy,new Label("Thuốc đang dùng"),medication,new Label("Triệu chứng bổ sung"),symptom),700,"Ghi nhận",()->{
+            phieu.setTienSuTaiLanKham(history.getText());phieu.setDiUngTaiLanKham(allergy.getText());phieu.setThuocDangDung(medication.getText());phieu.setTrieuChung(symptom.getText());lb_diUng.setText("Dị ứng: "+allergy.getText());dirty();return Boolean.TRUE;
+        }).showAndWait();
+    });}
+    @FXML private void suaDonThuoc(){if(!duocSua())return;thucHien(()->{
+        syncInput();KeDonThuocDialog.mo(owner(),phieu,dsThuoc).ifPresent(d->{phieu.setTenDonThuoc(d.ten());phieu.setGhiChuThuocTuMua(d.ghiChu());ta_chanDoan.setText(d.chanDoan());ta_danDo.setText(d.danDo());dsThuoc.clear();dsThuoc.addAll(d.thuoc());dirty();luuPhieu(false);});
+    });}
+    private void xoaDonThuoc(){if(duocSua()&&AlertUtil.xacNhan("Bỏ đơn thuốc của lượt khám đang thực hiện?")){dsThuoc.clear();phieu.setTenDonThuoc(null);dirty();luu();}}
+    private void inDon(PhieuKham p){thucHien(()->{if(phieu!=null&&p.getMaPhieuKham().equals(phieu.getMaPhieuKham())&&daSua&&!luuPhieu(false))return;var saved=KhamBenh_BUS.layPhieuLichSu(App.session,p.getMaPhieuKham());DonThuocView.xem(owner(),saved,KhamBenh_BUS.layBenhNhan(App.session,p.getMaBenhNhan()),KhamBenh_BUS.layThuocLichSu(App.session,p.getMaPhieuKham()));});}
+    private void taiDonThuoc(){if(phieu!=null)table_donThuoc.getItems().setAll(KhamBenh_BUS.donThuocLichSu(App.session,phieu.getMaBenhNhan(),trangDonThuoc));}
+    private void taiLichSu(){if(phieu!=null){table_lichSu.getItems().setAll(KhamBenh_BUS.lichSu(App.session,phieu.getMaBenhNhan(),null,null,trangLichSu));ta_lichSu.clear();}}
+    @FXML private void donThuocTruoc(){if(trangDonThuoc>0){trangDonThuoc--;thucHien(this::taiDonThuoc);}}
+    @FXML private void donThuocSau(){if(table_donThuoc.getItems().size()==30){trangDonThuoc++;thucHien(this::taiDonThuoc);}}
+    @FXML private void lichSuTruoc(){if(trangLichSu>0){trangLichSu--;thucHien(this::taiLichSu);}}
+    @FXML private void lichSuSau(){if(table_lichSu.getItems().size()==30){trangLichSu++;thucHien(this::taiLichSu);}}
+    @FXML private void datLich(){if(phieu==null)return;thucHien(()->{
+        var date=new DatePicker(LocalDate.now().plusDays(1));BacSiDialog.dinhDangNgay(date);
+        var doctors=BangNghiepVu.choices(Sql.read("SELECT n.maNhanVien,n.hoTen FROM NhanVien n JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien WHERE n.chucVu='BAC_SI' AND n.conLamViec=1 AND t.trangThai='HOAT_DONG' ORDER BY n.hoTen"));doctors.getItems().stream().filter(d->d.ma().equals(App.session.getMaNhanVien())).findFirst().ifPresent(doctors::setValue);
+        var time=new ComboBox<String>();for(int h=7;h<21;h++)for(int m:List.of(0,15,30,45))time.getItems().add(String.format("%02d:%02d",h,m));time.setValue("09:00");
+        var duration=new ComboBox<Integer>(FXCollections.observableArrayList(15,30,45,60,90,120));duration.setValue(30);var info=new Label();info.setWrapText(true);
+        var note=new TextField("Tái khám: "+phieu.getMaPhieuKham());
+        Runnable check=()->{var start=BangNghiepVu.date(date).atTime(LocalTime.parse(time.getValue()));info.setText(DieuHanh_BUS.kiemTraLichTrong(App.session,null,BangNghiepVu.ma(doctors),start,start.plusMinutes(duration.getValue())));};
+        BacSiUI.dialog(owner(),"ĐẶT LỊCH TÁI KHÁM",new VBox(12,new Label(phieu.getTenBenhNhan()+" · "+phieu.getMaBenhNhan()),new Label("Ngày hẹn"),date,new Label("Bác sĩ"),doctors,new HBox(12,new Label("Bắt đầu"),time,new Label("Thời lượng (phút)"),duration),note,BacSiUI.button("Kiểm tra lịch trống",check),info),740,"Đặt lịch",()->{
+            var start=BangNghiepVu.date(date).atTime(LocalTime.parse(time.getValue()));DieuHanh_BUS.henTaiKhamCoGio(App.session,phieu.getMaPhieuKham(),BangNghiepVu.ma(doctors),start,start.plusMinutes(duration.getValue()),note.getText());phieu.setNgayHenTiep(start.toLocalDate());return Boolean.TRUE;
+        }).showAndWait().ifPresent(ok->lb_daLuu.setText("Đã đặt lịch tái khám "+FormatUtil.ngay(date.getValue())+" "+time.getValue()));
+    });}
     static String chiTiet(PhieuKham p) {
-        StringBuilder s = new StringBuilder(p.getMaPhieuKham() + " · " + FormatUtil.ngay(p.getNgayKham()) + " · "
+        StringBuilder s = new StringBuilder(p.getMaBenhNhan() + " · " + p.getTenBenhNhan() + "\n" + p.getMaPhieuKham() + " · " + FormatUtil.ngay(p.getNgayKham()) + " · "
                 + p.getTenBacSi() + "\n" + p.getTrangThai() + "\n");
         themThongTin(s, "Lý do khám", p.getLyDoKham());
         themThongTin(s, "Tiền sử", p.getTienSuTaiLanKham());
@@ -540,11 +152,28 @@ public class GD_KhamBenh_Controller {
             s.append(g.getViTriString()).append(" | ").append(Objects.toString(g.getChanDoan(), "")).append(" | ")
                     .append(Objects.toString(g.getNoiDung(), "")).append(" | ").append(g.getTrangThai()).append(" | ")
                     .append(Objects.toString(g.getKetQua(), "")).append("\n");
-        for (ChiDinhDichVu d : PhieuKham_BUS.layChiDinhTheoPhieu(App.session, p.getMaPhieuKham()))
-            s.append("Dịch vụ: ").append(d.getTenDichVu()).append(" × ").append(d.getSoLuong()).append(" · ")
-                    .append(FormatUtil.tien(d.getThanhTien()))
-                    .append(d.isGiaThamKhao() ? " (giá danh mục hiện tại; dữ liệu cũ chưa lưu đơn giá)" : "")
-                    .append("\n");
+        String hd=bus.SoThu_BUS.hoaDonCuaPhieu(App.session,p.getMaPhieuKham());
+        for (var d : KhamBenh_BUS.layDieuTriLichSu(App.session,p.getMaPhieuKham()))
+            for (var r : d.getChiTietRang().values()) {
+                s.append("\n").append(d.getTenDichVu()).append(" · ").append(r.getRang().isEmpty()?"Toàn hàm":r.getRang())
+                        .append(" · ").append(r.getTinhTrang()).append(" · ").append(r.getTrangThai())
+                        .append(" · ").append(FormatUtil.tien(r.getGia())).append("\n");
+                for(var t:r.getTienTrinh()) s.append(FormatUtil.ngay(t.ngay())).append(" · Bác sĩ ").append(t.bacSi())
+                        .append(" · Người ghi ").append(t.nguoiGhi()).append(" · ").append(t.trangThai())
+                        .append(" · ").append(t.ghiChu()).append("\n");
+            }
+        if(hd!=null) {
+            java.math.BigDecimal tong=java.math.BigDecimal.ZERO;
+            for(var row:bus.SoThu_BUS.dong(App.session,hd).rows()) {
+                s.append(row.get(0)).append(row.get(1).isEmpty()?"":" · răng "+row.get(1))
+                    .append(" · ").append(row.get(2)).append(" × ").append(row.get(3)).append(" = ").append(row.get(4)).append("\n");
+                tong=tong.add(new java.math.BigDecimal(row.get(4)));
+            }
+            s.append("Tổng điều trị: ").append(FormatUtil.tien(tong)).append("\n");
+        } else {
+            for(var d:PhieuKham_BUS.layChiDinhTheoPhieu(App.session,p.getMaPhieuKham()))
+                s.append(d.getTenDichVu()).append(" · ").append(FormatUtil.tien(d.getThanhTien())).append("\n");
+        }
         for (ChiTietCapThuoc t : KhamBenh_BUS.layThuocLichSu(App.session, p.getMaPhieuKham()))
             s.append("Thuốc: ").append(t.getTenThuoc()).append(" × ").append(t.getSoLuong()).append(" ")
                     .append(t.getDonViTinh()).append(" · ").append(t.getHuongDanString()).append("\n");
@@ -562,11 +191,5 @@ public class GD_KhamBenh_Controller {
             s.append(nhan).append(": ").append(noiDung).append("\n");
     }
 
-    private void thucHien(Runnable r) {
-        try {
-            r.run();
-        } catch (RuntimeException ex) {
-            AlertUtil.baoLoi(ex.getMessage());
-        }
-    }
+    private void thucHien(Runnable r){try{r.run();}catch(RuntimeException ex){AlertUtil.baoLoi(ex.getMessage());}}
 }

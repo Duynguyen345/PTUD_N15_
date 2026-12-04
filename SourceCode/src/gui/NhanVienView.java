@@ -1,0 +1,143 @@
+package gui;
+
+import bus.NhanVien_BUS;
+import bus.NhanVien_BUS.NhanSu;
+import entity.*;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.geometry.*;
+import javafx.scene.Node;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.shape.SVGPath;
+import javafx.util.StringConverter;
+import main.App;
+import java.time.*;
+import java.util.*;
+import java.util.function.Function;
+import static gui.BangNghiepVu.*;
+
+/** Bảng nhân sự; tạo hồ sơ trước, cấp tài khoản riêng ở từng dòng. */
+public final class NhanVienView extends VBox {
+    final TableView<NhanSu> table=new TableView<>();
+    final TextField tim=field("Tìm theo tên, SĐT hoặc mã nhân viên");
+    final CheckBox xemNghi=new CheckBox("Xem cả nhân viên ngừng làm việc");
+    final Label total=new Label();
+    final ComboBox<Integer> size=new ComboBox<>();
+    final Button prev=LeTanUI.button("‹",()->page(-1)),next=LeTanUI.button("›",()->page(1));
+    List<NhanSu> rows=List.of();int page;
+    public NhanVienView() {
+        super(16);setPadding(new Insets(20));getStyleClass().addAll("reception-screen","staff-screen");setMinWidth(0);
+        tim.setId("staff-search");tim.setPrefWidth(310);
+        Button search=LeTanUI.button("Tìm kiếm",()->load(null));search.setId("staff-search-button");
+        tim.setOnAction(e->run(()->load(null)));
+        var grow=new Region();HBox.setHgrow(grow,Priority.ALWAYS);
+        var add=LeTanUI.button("+ Thêm",()->employee(null));add.setId("staff-add");
+        var title=new HBox(10,LeTanUI.label("Nhân sự","reception-title"),grow,add);
+        var toolbar=new FlowPane(10,10,tim,search,xemNghi,LeTanUI.button("Làm mới",()->{tim.clear();load(null);}));
+        xemNghi.setOnAction(e->run(()->load(null)));
+        LeTanUI.table(table,"Không tìm thấy nhân viên phù hợp.");table.setId("staff-table");table.setTableMenuButtonVisible(true);
+        column("#",42,n->Integer.toString(rows.indexOf(n)+1));
+        column("Mã NV",100,n->n.nhanVien().getMaNhanVien());
+        var name=column("Họ tên",210,n->n.nhanVien().getHoTen());
+        name.setCellFactory(c->new TableCell<>(){
+            protected void updateItem(String value,boolean empty){
+                super.updateItem(value,empty);setText(null);setGraphic(null);
+                if(!empty&&getTableRow().getItem()!=null){
+                    var row=getTableRow().getItem();
+                    var b=LeTanUI.button(value,()->employee(row.nhanVien()));b.getStyleClass().add("staff-name");b.setTooltip(new Tooltip(value+" · Xem / sửa hồ sơ nhân viên"));
+                    b.setGraphic(icon("M12 2a4 4 0 1 0 0 8a4 4 0 0 0 0-8 M4 22v-3a8 8 0 0 1 16 0v3Z"));
+                    setGraphic(b);
+                }
+            }
+        });
+        column("GT",58,n->n.nhanVien().getGioiTinh()==null?"—":n.nhanVien().getGioiTinh()?"Nam":"Nữ");
+        column("Tuổi",50,n->n.nhanVien().getNgaySinh()==null?"—":Integer.toString(Period.between(n.nhanVien().getNgaySinh(),LocalDate.now()).getYears()));
+        column("Số điện thoại",115,n->n.nhanVien().getSoDienThoai());
+        column("Vai trò",95,n->n.nhanVien().getChucVu().toString());
+        column("Tên đăng nhập",140,n->n.tenDangNhap().isEmpty()?"Chưa cấp":n.tenDangNhap());
+        var status=column("Trạng thái",130,n->!n.nhanVien().isConLamViec()?"Ngừng làm việc":n.trangThai()==null?"Chưa có tài khoản":n.trangThai()==TrangThaiTaiKhoan.HOAT_DONG?"Hoạt động":"Tài khoản khóa");
+        status.setCellFactory(c->new TableCell<>(){
+            protected void updateItem(String text,boolean empty){super.updateItem(text,empty);setText(null);
+                var l=new Label(text);l.getStyleClass().addAll("staff-badge","Hoạt động".equals(text)?"staff-active":"staff-inactive");setGraphic(empty?null:l);}
+        });
+        var actions=new TableColumn<NhanSu,Void>("Thao tác");actions.setPrefWidth(105);actions.setMinWidth(105);actions.setSortable(false);
+        actions.setCellFactory(c->new TableCell<>(){
+            protected void updateItem(Void v,boolean empty){
+                super.updateItem(v,empty);setGraphic(null);if(empty||getTableRow().getItem()==null)return;
+                var n=getTableRow().getItem();
+                var create=iconButton("Tạo tài khoản", "M9 2a4 4 0 1 0 0 8a4 4 0 0 0 0-8 M2 22v-3a7 7 0 0 1 14 0v3Z M20 8v8 M16 12h8",()->account(n,false));
+                create.setDisable(!n.tenDangNhap().isEmpty()||!n.nhanVien().isConLamViec()||n.nhanVien().getChucVu()==ChucVu.PHU_TA);
+                var edit=iconButton("Sửa tài khoản", "M14 4H3v17h17V10 M9 15l1-5L20 1l4 4-10 10Z",()->account(n,true));
+                edit.setDisable(n.tenDangNhap().isEmpty());
+                var box=new HBox(8,create,edit);box.setAlignment(Pos.CENTER_RIGHT);setGraphic(box);
+            }
+        });table.getColumns().add(actions);
+        size.getItems().addAll(20,50,100);size.setValue(20);size.setOnAction(e->{page=0;render();});
+        var spacer=new Region();HBox.setHgrow(spacer,Priority.ALWAYS);
+        var footer=new HBox(10,LeTanUI.label("Bấm vào tên để sửa hồ sơ · Biểu tượng bên phải để tạo / sửa tài khoản","reception-muted"),spacer,total,size,prev,next);
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        getChildren().addAll(title,toolbar,table,footer);VBox.setVgrow(table,Priority.ALWAYS);load(null);
+    }
+    private static Node icon(String path) {
+        SVGPath p=new SVGPath();p.setContent(path);p.setStyle("-fx-fill: transparent; -fx-stroke: #5084ae; -fx-stroke-width: 1.7;");
+        var box=new StackPane(p);box.setMinSize(25,25);box.setPrefSize(25,25);return box;
+    }
+    private Button iconButton(String title,String path,Runnable r) {
+        var b=LeTanUI.button("",r);b.setGraphic(icon(path));b.setTooltip(new Tooltip(title));b.setAccessibleText(title);
+        b.getStyleClass().add("staff-icon");return b;
+    }
+    private TableColumn<NhanSu,String> column(String name,double width,Function<NhanSu,String> value){
+        var c=new TableColumn<NhanSu,String>(name);c.setPrefWidth(width);c.setMinWidth(Math.min(width,90));
+        c.setCellValueFactory(v->new ReadOnlyStringWrapper(value.apply(v.getValue())));table.getColumns().add(c);return c;
+    }
+    void load(String select) {
+        rows=NhanVien_BUS.danhSach(App.session,tim.getText(),xemNghi.isSelected());page=0;
+        if(select!=null)for(int i=0;i<rows.size();i++)if(rows.get(i).nhanVien().getMaNhanVien().equals(select))page=i/size.getValue();
+        render();
+        if(select!=null)table.getItems().stream().filter(n->n.nhanVien().getMaNhanVien().equals(select)).findFirst().ifPresent(n->{table.getSelectionModel().select(n);table.scrollTo(n);});
+    }
+    void page(int delta){page+=delta;render();}
+    void render(){
+        int per=size.getValue();page=Math.max(0,Math.min(page,Math.max(0,(rows.size()-1)/per)));
+        int from=page*per,to=Math.min(rows.size(),from+per);table.getItems().setAll(rows.subList(from,to));
+        total.setText((rows.isEmpty()?"0":(from+1)+"–"+to)+" / "+rows.size());
+        prev.setDisable(page==0);next.setDisable(to>=rows.size());
+    }
+    void employee(NhanVien old) {
+        var ten=field("Họ tên nhân viên");ten.setId("staff-name");
+        var phone=field("10 chữ số, bắt đầu bằng 0");phone.setId("staff-phone");
+        var cccd=field("12 chữ số (tùy chọn)");cccd.setId("staff-cccd");
+        var birth=new DatePicker();birth.setId("staff-birth");
+        birth.setDayCellFactory(p->new DateCell(){public void updateItem(LocalDate d,boolean empty){super.updateItem(d,empty);setDisable(empty||d.isAfter(LocalDate.now().minusYears(18)));}});
+        var gender=choice("Chưa cung cấp","Nam","Nữ");gender.setId("staff-gender");
+        var role=new ComboBox<ChucVu>();role.getItems().addAll(ChucVu.BAC_SI,ChucVu.LE_TAN,ChucVu.QUAN_LY);role.setPromptText("Chọn vai trò");role.setId("staff-role");
+        var working=new CheckBox("Đang làm việc");working.setSelected(true);working.setId("staff-working");
+        if(old!=null){ten.setText(old.getHoTen());phone.setText(old.getSoDienThoai());cccd.setText(old.getCccd());birth.setValue(old.getNgaySinh());gender.setValue(old.getGioiTinh()==null?"Chưa cung cấp":old.getGioiTinh()?"Nam":"Nữ");role.setValue(old.getChucVu());working.setSelected(old.isConLamViec());}
+        String[] saved={null};
+        LeTanUI.form(getScene()==null?null:getScene().getWindow(),old==null?"Thêm nhân viên mới":"Hồ sơ · "+old.getMaNhanVien(),"Lưu nhân viên",600,440,()->{
+            birth.commitValue();Boolean gt="Chưa cung cấp".equals(gender.getValue())?null:"Nam".equals(gender.getValue());
+            if(old==null)saved[0]=NhanVien_BUS.themNhanVien(App.session,ten.getText(),phone.getText(),birth.getValue(),gt,cccd.getText(),role.getValue()).getMaNhanVien();
+            else{NhanVien_BUS.suaNhanVien(App.session,old,new NhanVien(old.getMaNhanVien(),ten.getText(),phone.getText(),birth.getValue(),gt,cccd.getText(),role.getValue(),working.isSelected()));saved[0]=old.getMaNhanVien();}
+        },"Họ tên *",ten,"Số điện thoại *",phone,"Ngày sinh *",birth,"Giới tính",gender,"CCCD",cccd,"Vai trò *",role,"Trạng thái",old==null?new Label("Đang làm việc · Chưa có tài khoản"):working,
+          "",LeTanUI.label("Nhân viên phải đủ 18 tuổi. Sau khi lưu hồ sơ, bấm biểu tượng người có dấu + ở cuối dòng để cấp tài khoản.","reception-muted"));
+        if(saved[0]!=null){tim.clear();if(old!=null&&!working.isSelected())xemNghi.setSelected(true);load(saved[0]);}
+    }
+    void account(NhanSu row,boolean edit) {
+        var n=row.nhanVien();var old=NhanVien_BUS.layTaiKhoan(App.session,n.getMaNhanVien());
+        if(edit&&old==null||!edit&&old!=null){load(n.getMaNhanVien());throw new IllegalArgumentException("Tài khoản đã thay đổi. Vui lòng chọn lại thao tác.");}
+        var name=field("Tên đăng nhập");name.setId("account-name");name.setText(edit?old.getTenDangNhap():"");
+        var pw=new PasswordField();pw.setId("account-password");pw.setPromptText(edit?"Để trống nếu giữ mật khẩu hiện tại":"Tối thiểu 8 ký tự");
+        var repeat=new PasswordField();repeat.setId("account-repeat");
+        var status=new ComboBox<TrangThaiTaiKhoan>();status.getItems().addAll(TrangThaiTaiKhoan.HOAT_DONG,TrangThaiTaiKhoan.BI_KHOA);
+        status.setConverter(new StringConverter<>(){public String toString(TrangThaiTaiKhoan s){return s==TrangThaiTaiKhoan.HOAT_DONG?"Hoạt động":"Bị khóa";}public TrangThaiTaiKhoan fromString(String s){throw new UnsupportedOperationException();}});
+        status.setValue(edit?old.getTrangThai():TrangThaiTaiKhoan.HOAT_DONG);status.setId("account-status");
+        boolean[] saved={false};
+        LeTanUI.form(getScene()==null?null:getScene().getWindow(),(edit?"Sửa tài khoản · ":"Tạo tài khoản · ")+n.getHoTen(),edit?"Lưu tài khoản":"Tạo tài khoản",540,340,()->{
+            if(edit)NhanVien_BUS.suaTaiKhoan(App.session,old,name.getText(),pw.getText(),repeat.getText(),status.getValue());
+            else NhanVien_BUS.taoTaiKhoan(App.session,n.getMaNhanVien(),name.getText(),pw.getText(),repeat.getText());
+            saved[0]=true;
+        },"Nhân viên",new Label(n.getMaNhanVien()+" · "+n.getHoTen()),"Tên đăng nhập *",name,edit?"Mật khẩu mới":"Mật khẩu *",pw,"Nhập lại mật khẩu",repeat,
+          "Trạng thái",edit?status:new Label("Hoạt động"),"",LeTanUI.label("Quyền truy cập được cấp theo vai trò "+n.getChucVu()+". "+(edit?"Để trống cả hai ô mật khẩu để giữ mật khẩu hiện tại.":""),"reception-muted"));
+        pw.clear();repeat.clear();if(saved[0])load(n.getMaNhanVien());
+    }
+}

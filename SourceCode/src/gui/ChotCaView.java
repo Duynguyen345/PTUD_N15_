@@ -1,0 +1,132 @@
+package gui;
+
+import bus.SoThu_BUS;
+import bus.TiepNhan_BUS;
+import entity.ChucVu;
+import javafx.geometry.*;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import main.App;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import static gui.BangNghiepVu.*;
+
+public final class ChotCaView extends BorderPane {
+    private final Label trangThai=new Label(),huongDan=new Label();
+    private final Label[] amounts={new Label(),new Label(),new Label()};
+    private final Label legacy=new Label();
+    private final BangNghiepVu current=new BangNghiepVu("Các lần thu trong ca hiện tại");
+    private final BangNghiepVu history=new BangNghiepVu("Bảng kê ca đã chốt");
+    private final ComboBox<Ca> lichSu=new ComboBox<>();
+    private final Label handover=new Label();
+    private final Button receive=LeTanUI.button("Nhận ca",this::nhan);
+    private final Button close=LeTanUI.button("Đối chiếu và chốt ca",this::chot);
+    private List<String> active;
+    private final Button export=LeTanUI.button("Xuất bảng kê Excel",()->xuat(active,current.table.getItems()));
+    private BigDecimal total=BigDecimal.ZERO;
+    private record Ca(List<String> row) {
+        public String toString(){return row.get(0)+" · "+row.get(9)+" · "+LeTanUI.thoiDiem(row.get(2));}
+    }
+    public ChotCaView() {
+        getStyleClass().add("reception-screen");setPadding(new Insets(18));
+        var title=LeTanUI.label("Nhận ca và bàn giao quầy","reception-title");
+        trangThai.getStyleClass().add("reception-section");trangThai.setWrapText(true);huongDan.getStyleClass().add("reception-muted");huongDan.setWrapText(true);
+        var actions=new FlowPane(8,8,receive,close,LeTanUI.button("Làm mới",this::load));
+        if(App.session.getChucVu()!=ChucVu.LE_TAN){receive.setVisible(false);receive.setManaged(false);close.setVisible(false);close.setManaged(false);}
+        var header=new VBox(10,title,LeTanUI.label(App.session.getHoTen()+" · "+App.session.getMaNhanVien(),"reception-muted"),trangThai,huongDan,actions);
+        header.setPadding(new Insets(0,0,16,0));setTop(header);
+        var cards=new HBox(10,LeTanUI.card("Tiền mặt",amounts[0]),LeTanUI.card("Chuyển khoản",amounts[1]),LeTanUI.card("Tổng thực thu",amounts[2]));
+        legacy.getStyleClass().add("reception-muted");legacy.setWrapText(true);
+        LeTanUI.table(current.table,"Ca chưa phát sinh lần thu nào.");current.setPadding(Insets.EMPTY);current.actions.setManaged(false);
+        var footer=new HBox(export);footer.setAlignment(Pos.CENTER_RIGHT);
+        var now=new VBox(12,cards,legacy,current,footer);now.setPadding(new Insets(14,0,0,0));VBox.setVgrow(current,Priority.ALWAYS);
+        LeTanUI.table(history.table,"Chọn ca đã chốt để xem bảng kê.");history.setPadding(Insets.EMPTY);history.actions.setManaged(false);
+        lichSu.setPrefWidth(600);lichSu.setMaxWidth(Double.MAX_VALUE);handover.setWrapText(true);
+        var past=new VBox(12,new HBox(10,new Label("Ca đã chốt"),lichSu),handover,history);
+        past.setPadding(new Insets(14,0,0,0));VBox.setVgrow(history,Priority.ALWAYS);
+        var pastFooter=new HBox(LeTanUI.button("Xuất bảng kê Excel",()->{
+            if(lichSu.getValue()==null)throw new IllegalArgumentException("Chọn ca đã chốt.");xuat(lichSu.getValue().row(),history.table.getItems());
+        }));pastFooter.setAlignment(Pos.CENTER_RIGHT);past.getChildren().add(pastFooter);
+        var tabs=new TabPane(new Tab("Ca hiện tại",now),new Tab("Lịch sử bàn giao",past));tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);setCenter(tabs);
+        lichSu.setOnAction(e->run(this::hienLichSu));load();
+    }
+    void load() {
+        var rows=SoThu_BUS.ca(App.session).rows();active=rows.stream().filter(r->r.get(3).isBlank()).findFirst().orElse(null);
+        export.setDisable(active==null);
+        var open=SoThu_BUS.quayDangMo(App.session).rows();
+        boolean mine=active!=null&&active.get(1).equals(App.session.getMaNhanVien());close.setDisable(!mine);
+        boolean reception=App.session.getChucVu()==ChucVu.LE_TAN;
+        var schedules=reception?SoThu_BUS.lichNhanCa(App.session).rows():List.<List<String>>of();
+        receive.setDisable(!reception||!open.isEmpty()||schedules.isEmpty());
+        if(active!=null) {
+            var start=LocalDateTime.parse(active.get(2).replace(' ','T'));
+            boolean expired=!start.toLocalDate().equals(LocalDate.now())||!TiepNhan_BUS.caLuc(start.toLocalTime()).equals(TiepNhan_BUS.caLuc(LocalTime.now()));
+            trangThai.setText("Đang mở · "+active.get(0)+" · "+active.get(9)+" · nhận lúc "+LeTanUI.thoiDiem(active.get(2)));
+            huongDan.setText(expired?"Ca này đã qua ngày hoặc khung làm việc. Chốt bàn giao trước khi nhận ca mới; không thu thêm vào ca cũ.":
+                    "Tiền thu được cộng từ từng lần thanh toán, gồm cả thu nợ. Tiền thừa trả khách không tính vào thực thu.");
+            current.show(SoThu_BUS.bangKe(App.session,active.get(0)));format(current);
+        } else {
+            trangThai.setText(open.isEmpty()?"Bạn chưa nhận ca":"Quầy đang được phụ trách bởi "+open.getFirst().get(2));
+            huongDan.setText(!open.isEmpty()?"Chờ người đang giữ quầy chốt bàn giao rồi mới nhận ca của bạn.":schedules.isEmpty()?
+                    "Bạn chưa được phân ca hiện tại. Quản lý phân công tại Lịch làm việc; lễ tân không tự xếp ca.":"Bạn có lịch làm ca "+schedules.getFirst().get(0)+" hôm nay. Chọn Nhận ca để bắt đầu thu tiền.");
+            current.table.getItems().clear();
+        }
+        var sum=sums(current.table.getItems());total=sum[0].add(sum[1]).add(sum[2]);
+        amounts[0].setText(util.FormatUtil.tien(sum[0]));amounts[1].setText(util.FormatUtil.tien(sum[1]));amounts[2].setText(util.FormatUtil.tien(total));
+        legacy.setText(sum[2].signum()==0?"Tổng thực thu = Tiền mặt + Chuyển khoản":
+                "Có "+util.FormatUtil.tien(sum[2])+" thanh toán thẻ từ dữ liệu cũ, đã cộng riêng vào tổng thực thu.");
+        String selected=lichSu.getValue()==null?null:lichSu.getValue().row().get(0);
+        var past=rows.stream().filter(r->!r.get(3).isBlank()).map(Ca::new).toList();lichSu.getItems().setAll(past);
+        lichSu.setValue(past.stream().filter(c->c.row().get(0).equals(selected)).findFirst().orElse(past.isEmpty()?null:past.getFirst()));hienLichSu();
+    }
+    private static BigDecimal[] sums(List<List<String>> lines) {
+        var sum=new BigDecimal[]{BigDecimal.ZERO,BigDecimal.ZERO,BigDecimal.ZERO};
+        for(var r:lines){int i=switch(r.get(3)){case "Tiền mặt"->0;case "Chuyển khoản"->1;default->2;};sum[i]=sum[i].add(new BigDecimal(r.get(4)));}return sum;
+    }
+    private static void format(BangNghiepVu view) {
+        double[] widths={160,185,220,150,150,180};
+        for(int i=0;i<widths.length;i++)view.table.getColumns().get(i).setPrefWidth(widths[i]);
+        @SuppressWarnings("unchecked") var amount=(TableColumn<List<String>,String>)view.table.getColumns().get(4);LeTanUI.money(amount,false);
+        @SuppressWarnings("unchecked") var time=(TableColumn<List<String>,String>)view.table.getColumns().get(1);
+        time.setCellValueFactory(v->new javafx.beans.property.ReadOnlyStringWrapper(LeTanUI.thoiDiem(v.getValue().get(1))));
+    }
+    private void hienLichSu() {
+        var selected=lichSu.getValue();
+        if(selected==null){history.table.getItems().clear();handover.setText("Chưa có ca đã bàn giao.");return;}
+        var r=selected.row();history.show(SoThu_BUS.bangKe(App.session,r.get(0)));format(history);
+        var sum=sums(history.table.getItems());
+        handover.setText("Chốt lúc "+LeTanUI.thoiDiem(r.get(3))+" · Bàn giao cho "+r.get(8)+"\nTiền mặt: "+util.FormatUtil.tien(sum[0])+
+                "   |   Chuyển khoản: "+util.FormatUtil.tien(sum[1])+(sum[2].signum()==0?"":"   |   Thẻ cũ: "+util.FormatUtil.tien(sum[2]))+
+                "   |   Tổng thực thu: "+util.FormatUtil.tien(sum[0].add(sum[1]).add(sum[2])));
+    }
+    private void nhan() {
+        var ds=SoThu_BUS.lichNhanCa(App.session).rows();
+        if(ds.isEmpty())throw new IllegalStateException("Bạn chưa được quản lý phân ca hiện tại.");
+        var shift=new ComboBox<String>();for(var r:ds)shift.getItems().add(r.get(0));shift.getSelectionModel().selectFirst();
+        LocalDate day=LocalDate.now();
+        LeTanUI.form(getScene().getWindow(),"Nhận ca thu ngân","Xác nhận nhận ca",()->{
+            SoThu_BUS.nhanCa(App.session,day,shift.getValue());load();
+        },"Nhân viên",new Label(App.session.getHoTen()),"Ngày làm việc",new Label(util.FormatUtil.ngay(day)),"Ca được phân công",shift,
+                "Trách nhiệm",LeTanUI.label("Mỗi lần thu sẽ ghi nhận vào ca của bạn. Ca phải được chốt trước khi người khác nhận quầy.","reception-muted"));
+    }
+    private void chot() {
+        load();if(active==null||!active.get(1).equals(App.session.getMaNhanVien()))throw new IllegalStateException("Bạn không có ca đang mở.");
+        final String id=active.get(0);final BigDecimal snapshot=total;
+        var cash=new CheckBox("Đã đối chiếu tiền mặt với bảng kê");var bank=new CheckBox("Đã đối chiếu chuyển khoản với giao dịch nhận tiền");
+        var receiver=choices(SoThu_BUS.nguoiNhanCa(App.session));receiver.setValue(null);receiver.setPromptText("Chọn người nhận bàn giao");receiver.setMaxWidth(Double.MAX_VALUE);
+        var totals=new VBox(7,new Label("Tiền mặt: "+amounts[0].getText()),new Label("Chuyển khoản: "+amounts[1].getText()),new Label(legacy.getText()),LeTanUI.label("Tổng thực thu: "+amounts[2].getText(),"reception-section"));
+        LeTanUI.form(getScene().getWindow(),"Bàn giao ca · "+id,"Xác nhận chốt ca",()->{
+            if(!cash.isSelected()||!bank.isSelected())throw new IllegalArgumentException("Đối chiếu đủ tiền mặt và chuyển khoản. Nếu chưa khớp, quay lại kiểm tra trước khi bàn giao.");
+            SoThu_BUS.chotChoNhanVien(App.session,ma(receiver),id,snapshot);load();
+        },"Số tiền theo bảng kê",totals,"Đối chiếu",new VBox(12,cash,bank),"Người nhận bàn giao",receiver,
+                "Sau khi chốt",LeTanUI.label("Ca khóa nhận thêm tiền. Các lần thu và người bàn giao được giữ trong lịch sử; người nhận cần tự nhận ca của mình.","reception-muted"));
+    }
+    private void xuat(List<String> ca,List<List<String>> details) {
+        if(ca==null)throw new IllegalArgumentException("Chưa có ca để xuất.");
+        var fc=new javafx.stage.FileChooser();fc.setTitle("Xuất bảng kê ca");fc.setInitialFileName("bang_ke_"+ca.get(0)+".xlsx");
+        fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Excel (*.xlsx)","*.xlsx"));
+        var file=fc.showSaveDialog(getScene().getWindow());
+        if(file!=null)try{util.BangKeCaExcel.luu(file.toPath(),ca,List.copyOf(details));}catch(java.io.IOException ex){throw new IllegalStateException("Không ghi được bảng kê: "+ex.getMessage(),ex);}
+    }
+}

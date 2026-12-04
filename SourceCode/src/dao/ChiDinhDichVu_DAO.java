@@ -11,6 +11,7 @@ import entity.ChiDinhDichVu;
 public class ChiDinhDichVu_DAO {
 
     public static void xoaTheoPhieu(Connection con, String maPhieuKham) throws SQLException {
+        DieuTriRang_DAO.xoa(con, maPhieuKham);
         try (PreparedStatement p = con.prepareStatement("DELETE FROM ChiDinhGhiNhan WHERE maPhieuKham=?")) {
             p.setString(1, maPhieuKham);
             p.executeUpdate();
@@ -35,6 +36,7 @@ public class ChiDinhDichVu_DAO {
             pstm.setString(9, cd.getGhiNhan() == null ? null : cd.getGhiNhan().getMaGhiNhan());
             pstm.executeUpdate();
         }
+        DieuTriRang_DAO.luu(con, cd);
     }
 
     public static void themLienKet(Connection con, ChiDinhDichVu cd) throws SQLException {
@@ -53,7 +55,7 @@ public class ChiDinhDichVu_DAO {
     public static ArrayList<ChiDinhDichVu> layTheoPhieu(String maPhieuKham) {
         String sql = "SELECT cd.maPhieuKham, cd.maDichVu, COALESCE(cd.tenDichVu,dv.tenDichVu) AS tenDichVu, cd.soRang,"
                 + " CASE WHEN cd.maDichVu = 'DV0001' AND pk.maHoaDonPhiKham IS NOT NULL"
-                + " THEN CAST(0 AS decimal(18,2)) ELSE COALESCE(cd.donGia,giaCu.donGia,dv.donGiaNiemYet) END AS donGia, COALESCE(giaCu.soLuong,cd.soLuong) AS soLuong,COALESCE(cd.donViTinh,dv.donViTinh) AS donViTinh,cd.maHangMuc,cd.maGhiNhan, CASE WHEN cd.donGia IS NULL AND giaCu.donGia IS NULL AND NOT (cd.maDichVu='DV0001' AND pk.maHoaDonPhiKham IS NOT NULL) THEN 1 ELSE 0 END AS giaThamKhao"
+                + " THEN CAST(0 AS decimal(18,2)) ELSE COALESCE(cd.donGia,giaCu.donGia,dv.donGiaNiemYet) END AS donGia, COALESCE(giaCu.soLuong,cd.soLuong) AS soLuong,COALESCE(cd.donViTinh,dv.donViTinh) AS donViTinh,cd.maHangMuc,cd.maGhiNhan, CASE WHEN cd.donGia IS NULL AND giaCu.donGia IS NULL AND NOT (cd.maDichVu='DV0001' AND pk.maHoaDonPhiKham IS NOT NULL) THEN 1 ELSE 0 END AS giaThamKhao,dv.phamViApDung"
                 + " FROM ChiDinhDichVu cd JOIN DichVu dv ON dv.maDichVu = cd.maDichVu"
                 + " JOIN PhieuKham pk ON pk.maPhieuKham = cd.maPhieuKham"
                 + " OUTER APPLY (SELECT TOP 1 ct.donGia,ct.soLuong FROM ChiTietHoaDon ct JOIN HoaDon hd ON hd.maHoaDon=ct.maHoaDon WHERE hd.maPhieuKham=cd.maPhieuKham AND ct.maDichVu=cd.maDichVu ORDER BY hd.ngayThu DESC,hd.maHoaDon DESC) giaCu"
@@ -67,6 +69,7 @@ public class ChiDinhDichVu_DAO {
                     ChiDinhDichVu cd = new ChiDinhDichVu(rs.getString(1), rs.getString(2));
                     entity.DichVu dv = new entity.DichVu(rs.getString(2));
                     dv.setTenDichVu(rs.getString(3));
+                    dv.setPhamViApDung(entity.DichVu.PhamViApDung.valueOf(rs.getString("phamViApDung")));
                     cd.setDichVu(dv);
                     cd.setSoRang(rs.getString(4));
                     cd.setDonGia(rs.getBigDecimal(5));
@@ -101,6 +104,11 @@ public class ChiDinhDichVu_DAO {
         for (ChiDinhDichVu cd : ds)
             if (lienKet.containsKey(cd.getMaDichVu()))
                 cd.setDsGhiNhan(lienKet.get(cd.getMaDichVu()));
+        try {
+            DieuTriRang_DAO.nap(con, maPhieuKham, ds);
+        } catch (SQLException ex) {
+            throw new RuntimeException("Lỗi đọc điều trị từng răng. Kiểm tra nâng cấp 037.", ex);
+        }
         return ds;
     }
 
