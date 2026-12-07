@@ -27,20 +27,28 @@ public class NhanVien_BUS {
         });
     }
     public static List<NhanSu> danhSach(SessionContext s,String keyword,boolean xemNghi) {
+        return danhSach(s,keyword,xemNghi,null,null);
+    }
+    public static List<NhanSu> danhSach(SessionContext s,String keyword,boolean xemNghi,ChucVu vaiTro,String trangThaiTk) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.QUAN_LY);
         String k=Objects.toString(keyword,"").trim();
         if(k.length()>100)throw new IllegalArgumentException("Từ khóa tối đa 100 ký tự.");
+        String roleCode=vaiTro==null?"":vaiTro.name();
+        String tkCode=Objects.toString(trangThaiTk,"").trim();
         return Sql.transaction(c->{
             quyen(c,s);
             String like="%"+util.GoiTuKhoa.chuanHoa(k).replace("!","!!").replace("%","!%").replace("_","!_").replace("[","![")+"%";
             var rows=Sql.query(c,"""
                 SELECT n.maNhanVien,n.hoTen,n.soDienThoai,n.ngaySinh,n.gioiTinh,n.cccd,n.chucVu,n.conLamViec,
                     t.tenDangNhap,t.trangThai FROM NhanVien n LEFT JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien
-                WHERE (?=1 OR n.conLamViec=1) AND (?='' OR n.maNhanVien LIKE ? ESCAPE '!'
+                WHERE (?=1 OR n.conLamViec=1)
+                  AND (?='' OR n.chucVu=?)
+                  AND (?='' OR (?='CHUA_CAP' AND t.maNhanVien IS NULL) OR t.trangThai=?)
+                  AND (?='' OR n.maNhanVien LIKE ? ESCAPE '!'
                   OR n.soDienThoai LIKE ? ESCAPE '!'
                   OR REPLACE(REPLACE(n.hoTen,N'Đ',N'D'),N'đ',N'd') COLLATE Latin1_General_CI_AI LIKE ? ESCAPE '!')
                 ORDER BY n.hoTen,n.maNhanVien
-                """,xemNghi,k,like,like,like).rows();
+                """,xemNghi,roleCode,roleCode,tkCode,tkCode,tkCode,k,like,like,like).rows();
             var result=new ArrayList<NhanSu>();
             for(var r:rows)result.add(new NhanSu(map(r),r.get(8),r.get(9).isEmpty()?null:TrangThaiTaiKhoan.valueOf(r.get(9))));
             return result;

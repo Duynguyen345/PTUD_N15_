@@ -1202,6 +1202,24 @@ BEGIN
 END;
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(''dbo.ChiTietDieuTriRang'') AND name=''IX_DieuTriRang_KeHoach'')
     EXEC(N''CREATE INDEX IX_DieuTriRang_KeHoach ON dbo.ChiTietDieuTriRang(maKeHoach,maPhieuKham) INCLUDE(trangThai)'');
+IF COL_LENGTH(''dbo.DongDieuTri'', ''maKeHoach'') IS NULL
+BEGIN
+    ALTER TABLE dbo.DongDieuTri ADD maKeHoach varchar(36) NULL;
+    EXEC(N''CREATE INDEX IX_DongDieuTri_KeHoach ON dbo.DongDieuTri(maKeHoach) WHERE maKeHoach IS NOT NULL'');
+END;
+IF OBJECT_ID(''dbo.NhatKyNghiepVu'', ''U'') IS NULL
+BEGIN
+    CREATE TABLE dbo.NhatKyNghiepVu (
+        id                  bigint IDENTITY(1,1) PRIMARY KEY,
+        thoiDiem            datetime2(0) NOT NULL DEFAULT SYSDATETIME(),
+        maNhanVienThucHien  varchar(12)  NOT NULL REFERENCES dbo.NhanVien(maNhanVien),
+        loaiNghiepVu        varchar(40)  NOT NULL,
+        doiTuong            nvarchar(120) NULL,
+        chiTiet             nvarchar(2000) NOT NULL,
+        lyDo                nvarchar(500) NOT NULL
+    );
+    CREATE INDEX IX_NhatKyNghiepVu_ThoiDiem ON dbo.NhatKyNghiepVu(thoiDiem DESC, loaiNghiepVu);
+END;
 COMMIT;
 ';
     IF @@TRANCOUNT<>1

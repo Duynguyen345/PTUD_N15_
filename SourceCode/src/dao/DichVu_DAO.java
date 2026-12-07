@@ -66,6 +66,47 @@ public class DichVu_DAO {
         return ds;
     }
 
+    public static java.util.List<String> danhSachNhom() {
+        java.util.List<String> ds = new ArrayList<>();
+        String sql = "SELECT DISTINCT nhomDichVu FROM DichVu WHERE nhomDichVu IS NOT NULL AND LTRIM(RTRIM(nhomDichVu)) <> '' ORDER BY nhomDichVu";
+        try (PreparedStatement p = ConnectDB.getInstance().getConnection().prepareStatement(sql);
+             ResultSet rs = p.executeQuery()) {
+            while (rs.next()) ds.add(rs.getString(1));
+        } catch (SQLException ex) { throw new RuntimeException("Lỗi lấy nhóm dịch vụ", ex); }
+        return ds;
+    }
+
+    public static ArrayList<DichVu> timKiemThongMinh(String tu, String nhom, DichVu.PhamViApDung phamVi,
+                                                     TrangThaiDichVu trangThai, java.math.BigDecimal giaTu,
+                                                     java.math.BigDecimal giaDen) {
+        ArrayList<DichVu> ds = new ArrayList<>();
+        String k = tu == null ? "" : tu.trim();
+        String like = k.isEmpty() ? "%" : DieuKienTimKiem.chua(k);
+        String n = nhom == null ? "" : nhom.trim();
+        String pv = phamVi == null ? "" : phamVi.name();
+        String tt = trangThai == null ? "" : trangThai.name();
+        String sql = "SELECT maDichVu,tenDichVu,donGiaNiemYet,trangThai,nhomDichVu,donViTinh,phamViApDung FROM DichVu "
+                + "WHERE (?='' OR maDichVu COLLATE Vietnamese_CI_AI LIKE ? ESCAPE '!' "
+                + "OR REPLACE(REPLACE(tenDichVu,N'Đ',N'D'),N'đ',N'd') COLLATE Vietnamese_CI_AI LIKE ? ESCAPE '!' "
+                + "OR REPLACE(REPLACE(COALESCE(nhomDichVu,N''),N'Đ',N'D'),N'đ',N'd') COLLATE Vietnamese_CI_AI LIKE ? ESCAPE '!') "
+                + "AND (?='' OR nhomDichVu=?) "
+                + "AND (?='' OR phamViApDung=?) "
+                + "AND (?='' OR trangThai=?) "
+                + "AND (? IS NULL OR donGiaNiemYet>=?) "
+                + "AND (? IS NULL OR donGiaNiemYet<=?) "
+                + "ORDER BY CASE WHEN trangThai='DANG_PHUC_VU' THEN 0 ELSE 1 END, nhomDichVu, tenDichVu, maDichVu";
+        try (PreparedStatement p = ConnectDB.getInstance().getConnection().prepareStatement(sql)) {
+            p.setString(1, k); p.setString(2, like); p.setString(3, like); p.setString(4, like);
+            p.setString(5, n); p.setString(6, n);
+            p.setString(7, pv); p.setString(8, pv);
+            p.setString(9, tt); p.setString(10, tt);
+            p.setBigDecimal(11, giaTu); p.setBigDecimal(12, giaTu);
+            p.setBigDecimal(13, giaDen); p.setBigDecimal(14, giaDen);
+            try (ResultSet rs = p.executeQuery()) { while (rs.next()) ds.add(map(rs)); }
+        } catch (SQLException ex) { throw new RuntimeException("Lỗi tìm danh mục dịch vụ", ex); }
+        return ds;
+    }
+
     public static boolean kiemTraTenTonTai(String maDichVuBoQua, String tenDichVu) {
         String sql = "SELECT COUNT(*) FROM DichVu WHERE tenDichVu = ? AND maDichVu <> ?";
         Connection con = ConnectDB.getInstance().getConnection();

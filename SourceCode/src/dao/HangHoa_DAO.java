@@ -53,6 +53,41 @@ public final class HangHoa_DAO {
         return ds;
     }
 
+    public static java.util.List<String> danhSachDonVi() {
+        java.util.List<String> ds = new ArrayList<>();
+        String sql = "SELECT DISTINCT donViTinh FROM HangHoa WHERE donViTinh IS NOT NULL AND LTRIM(RTRIM(donViTinh)) <> '' ORDER BY donViTinh";
+        try (PreparedStatement p = ConnectDB.getInstance().getConnection().prepareStatement(sql);
+             ResultSet rs = p.executeQuery()) {
+            while (rs.next()) ds.add(rs.getString(1));
+        } catch (SQLException ex) { throw new RuntimeException("Lỗi lấy đơn vị tính", ex); }
+        return ds;
+    }
+
+    public static ArrayList<HangHoa> timKiemThongMinh(String tu, String tinhTrangTon, String donVi) {
+        ArrayList<HangHoa> ds = new ArrayList<>();
+        String k = tu == null ? "" : tu.trim();
+        String like = k.isEmpty() ? "%" : DieuKienTimKiem.chua(k);
+        String tt = tinhTrangTon == null ? "" : tinhTrangTon.trim();
+        String dvt = donVi == null ? "" : donVi.trim();
+        String sql = "SELECT maHangHoa,tenHangHoa,donViTinh,soLuongTon,mucTonToiThieu FROM HangHoa "
+                + "WHERE (?='' OR maHangHoa COLLATE Vietnamese_CI_AI LIKE ? ESCAPE '!' "
+                + "OR REPLACE(REPLACE(tenHangHoa,N'Đ',N'D'),N'đ',N'd') COLLATE Vietnamese_CI_AI LIKE ? ESCAPE '!') "
+                + "AND (?='' OR (?='HET_HANG' AND soLuongTon=0) "
+                + "OR (?='CAN_BO_SUNG' AND soLuongTon<=mucTonToiThieu) "
+                + "OR (?='DU_TON' AND soLuongTon>mucTonToiThieu)) "
+                + "AND (?='' OR donViTinh=?) "
+                + "ORDER BY CASE WHEN soLuongTon=0 THEN 0 WHEN soLuongTon<=mucTonToiThieu THEN 1 ELSE 2 END, tenHangHoa, maHangHoa";
+        try (PreparedStatement p = ConnectDB.getInstance().getConnection().prepareStatement(sql)) {
+            p.setString(1, k); p.setString(2, like); p.setString(3, like);
+            p.setString(4, tt); p.setString(5, tt); p.setString(6, tt); p.setString(7, tt);
+            p.setString(8, dvt); p.setString(9, dvt);
+            try (ResultSet rs = p.executeQuery()) {
+                while (rs.next()) ds.add(new HangHoa(rs.getString(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getInt(5)));
+            }
+        } catch (SQLException ex) { throw new RuntimeException("Lỗi tìm hàng hóa", ex); }
+        return ds;
+    }
+
     public static void them(Connection con, HangHoa h) throws SQLException {
         String sql = "INSERT INTO HangHoa (maHangHoa, tenHangHoa, donViTinh, soLuongTon, mucTonToiThieu) VALUES (?, ?, ?, ?, ?)";
         try (PreparedStatement p = con.prepareStatement(sql)) {

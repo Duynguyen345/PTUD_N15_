@@ -15,6 +15,8 @@ CSDL đã cài bằng bộ 034 cũ cần nâng cấp trên bản sao bằng [035
 
 CSDL đang dùng nghiệp vụ 035 cần chạy [036_LE_TAN.sql](036_LE_TAN.sql) trên đúng CSDL trước khi dùng source mới. Bản cài 034 mới đã tích hợp 036 và lịch trực bác sĩ cho ngày demo. Quản lý xếp ca và phòng cho các ngày tiếp theo ở **Lịch làm việc**. Ca sáng trước 12 giờ, ca chiều từ 12 giờ đến trước 18 giờ và ca tối từ 18 giờ.
 
+> **Lưu ý khi chạy bằng `sqlcmd`:** Luôn thêm cờ `-f 65001 -I` (UTF-8 + `QUOTED_IDENTIFIER ON`), ví dụ: `sqlcmd -S localhost,1433 -U sa -P <mat_khau> -d N15_PTUD_DB -C -I -f 65001 -i 035_NGHIEP_VU_PHONG_KHAM.sql` để tránh lỗi font tiếng Việt trong view `SoHoaDon` và các bảng dữ liệu.
+
 Tài khoản demo trong ứng dụng: `NV0001` lễ tân, `NV0002`/`NV0003` bác sĩ, `NV0007` quản lý; mật khẩu `123456`. Đây không phải tài khoản/mật khẩu kết nối SQL Server; file không tạo hay đổi SQL login của máy.
 
 Các file tách dưới đây chỉ dùng bảo trì/reset theo [hướng dẫn riêng](demo/README.md), **không phải các bước cần chạy thêm sau file 034**:

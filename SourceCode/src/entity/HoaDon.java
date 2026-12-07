@@ -35,10 +35,11 @@ public class HoaDon {
         kiemTraChuaThanhToan();
         if (chiTiet == null || chiTiet.getMaDichVu() == null || chiTiet.getMaDichVu().isBlank()
                 || chiTiet.getSoLuong() <= 0 || chiTiet.getDonGia() == null
-                || chiTiet.getDonGia().signum() <= 0) {
+                || chiTiet.getDonGia().signum() < 0) {
             throw new IllegalArgumentException(MaThongBao.HD01);
         }
-        if (chiTiets.stream().anyMatch(ct -> ct.getMaDichVu().equals(chiTiet.getMaDichVu()))) {
+        if (chiTiets.stream().anyMatch(ct -> ct.getMaDichVu().equals(chiTiet.getMaDichVu())
+                && Objects.equals(ct.getSoRang(), chiTiet.getSoRang()))) {
             throw new IllegalArgumentException(MaThongBao.HD02);
         }
         chiTiet.setHoaDon(this);

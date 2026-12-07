@@ -48,19 +48,47 @@ public final class TiepNhan_BUS {
         return Sql.read("""
             SELECT TOP 50 b.maBenhNhan [Mã BN],b.hoTen [Họ tên],b.soDienThoai [SĐT],
               b.ngaySinh [Ngày sinh], b.gioiTinh [Giới tính], CASE p.trangThai WHEN 'CHO_KHAM' THEN N'Chờ khám'
-              WHEN 'DANG_KHAM' THEN N'Đang khám' END [Đang khám],h.khungGio [Lịch hẹn tới]
+              WHEN 'DANG_KHAM' THEN N'Đang khám' END [Trạng thái],h.khungGio [Lịch hẹn tới]
             FROM BenhNhan b OUTER APPLY (
               SELECT TOP 1 trangThai FROM PhieuKham WHERE maBenhNhan=b.maBenhNhan AND
-                (trangThai='DANG_KHAM' OR (trangThai='CHO_KHAM' AND ngayKham=?))
-              ORDER BY ngayKham DESC,maPhieuKham DESC)p OUTER APPLY (
+                ((trangThai='DANG_KHAM' AND ngayKham=?) OR (trangThai='CHO_KHAM' AND ngayKham=?))
+              ORDER BY CASE WHEN trangThai='DANG_KHAM' THEN 0 ELSE 1 END,ngayKham DESC,maPhieuKham DESC)p OUTER APPLY (
             """+HEN_HOM_NAY+"""
             )h WHERE ?<>'' AND ((?=1 AND b.maBenhNhan LIKE ? ESCAPE '!') OR (?=1 AND b.soDienThoai LIKE ? ESCAPE '!')
               OR (?=1 AND REPLACE(REPLACE(b.hoTen,N'Đ',N'D'),N'đ',N'd') COLLATE Latin1_General_CI_AI LIKE ? ESCAPE '!'))
             ORDER BY CASE WHEN b.maBenhNhan=? THEN 0 ELSE 1 END,b.maBenhNhan DESC
-            """,ngay,ngay,ngay,tu,
+            """,ngay,ngay,ngay,ngay,tu,
             tieuChi==TieuChiHoSo.TAT_CA||tieuChi==TieuChiHoSo.MA_BENH_NHAN,tu+"%",
             tieuChi==TieuChiHoSo.TAT_CA||tieuChi==TieuChiHoSo.SDT,"%"+tu+"%",
             tieuChi==TieuChiHoSo.TAT_CA||tieuChi==TieuChiHoSo.HO_TEN,"%"+name+"%",raw);
+    }
+
+    public static Sql.Grid hoSoHomNay(SessionContext s) {
+        QuyenUtil.kiemTraQuyen(s, ChucVu.LE_TAN);
+        LocalDate ngay = LocalDate.now();
+        return Sql.read("""
+            SELECT TOP 50 b.maBenhNhan [Mã BN],b.hoTen [Họ tên],b.soDienThoai [SĐT],
+              b.ngaySinh [Ngày sinh], b.gioiTinh [Giới tính], CASE p.trangThai WHEN 'CHO_KHAM' THEN N'Chờ khám'
+              WHEN 'DANG_KHAM' THEN N'Đang khám' END [Trạng thái],h.khungGio [Lịch hẹn tới]
+            FROM BenhNhan b OUTER APPLY (
+              SELECT TOP 1 trangThai, soThuTu FROM PhieuKham WHERE maBenhNhan=b.maBenhNhan AND
+                ((trangThai='DANG_KHAM' AND ngayKham=?) OR (trangThai='CHO_KHAM' AND ngayKham=?))
+              ORDER BY CASE WHEN trangThai='DANG_KHAM' THEN 0 ELSE 1 END,ngayKham DESC,maPhieuKham DESC)p OUTER APPLY (
+            """+HEN_HOM_NAY+"""
+            )h WHERE p.trangThai IS NOT NULL OR h.maLich IS NOT NULL
+            ORDER BY CASE WHEN p.trangThai='DANG_KHAM' THEN 0 WHEN p.trangThai='CHO_KHAM' THEN 1 ELSE 2 END,
+                     COALESCE(p.soThuTu, 9999), b.hoTen
+            """, ngay, ngay, ngay, ngay);
+    }
+
+    public static java.util.List<String> congNoBenhNhan(SessionContext s, String maBenhNhan) {
+        QuyenUtil.kiemTraQuyen(s, ChucVu.LE_TAN, ChucVu.QUAN_LY);
+        var rows = Sql.read("""
+            SELECT COUNT(*), COALESCE(SUM(h.conNo), 0)
+            FROM SoHoaDon h JOIN PhieuKham p ON p.maPhieuKham=h.maPhieuKham
+            WHERE h.maBenhNhan=? AND p.trangThai='HOAN_TAT' AND h.conNo>0
+            """, maBenhNhan).rows();
+        return rows.isEmpty() ? java.util.List.of("0", "0") : rows.getFirst();
     }
 
     public static Sql.Grid lichCuaKhach(SessionContext s,String bn) {
@@ -72,22 +100,26 @@ public final class TiepNhan_BUS {
     public static Sql.Grid bacSiTrongCa(SessionContext s) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN);
         LocalDate ngay=LocalDate.now();
+        String ca=caLuc(LocalTime.now());
         return Sql.read("""
             SELECT n.maNhanVien,n.hoTen,
               COALESCE(l.maPhong,(SELECT MIN(maPhong) FROM PhongKham WHERE maBacSi=n.maNhanVien AND dangNhanBenh=1)) phong,
-              (SELECT COUNT(*) FROM PhieuKham WHERE maNhanVien=n.maNhanVien AND trangThai='DANG_KHAM') dangKham,
-              (SELECT COUNT(*) FROM PhieuKham WHERE maNhanVien=n.maNhanVien AND trangThai='CHO_KHAM' AND ngayKham=?) dangCho
+              (SELECT COUNT(*) FROM PhieuKham WHERE maNhanVien=n.maNhanVien AND trangThai='DANG_KHAM' AND ngayKham=?) dangKham,
+              (SELECT COUNT(*) FROM PhieuKham WHERE maNhanVien=n.maNhanVien AND trangThai='CHO_KHAM' AND ngayKham=?) dangCho,
+              COALESCE(pk.tenPhong,N'') tenPhong,
+              l.ca
             FROM LichLam l JOIN NhanVien n ON n.maNhanVien=l.maNhanVien JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien
+            LEFT JOIN PhongKham pk ON pk.maPhong=COALESCE(l.maPhong,(SELECT MIN(maPhong) FROM PhongKham WHERE maBacSi=n.maNhanVien AND dangNhanBenh=1))
             WHERE l.ngay=? AND l.ca=? AND n.chucVu='BAC_SI' AND n.conLamViec=1 AND t.trangThai='HOAT_DONG'
-            ORDER BY n.hoTen,n.maNhanVien
-            """,ngay,ngay,caLuc(LocalTime.now()));
+            ORDER BY dangKham ASC, dangCho ASC, n.hoTen, n.maNhanVien
+            """,ngay,ngay,ngay,ca);
     }
 
     public static Sql.Grid phong(SessionContext s) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.read("""
-            SELECT maPhong, CONCAT(tenPhong,N' — ',CASE WHEN EXISTS(SELECT 1 FROM PhieuKham k
-              WHERE k.maPhong=p.maPhong AND k.trangThai='DANG_KHAM') THEN N'🔴 Đang có khách' ELSE N'🟢 Trống' END) ten
+            SELECT maPhong, CONCAT(tenPhong,N' - ',CASE WHEN EXISTS(SELECT 1 FROM PhieuKham k
+              WHERE k.maPhong=p.maPhong AND k.ngayKham=CONVERT(date,GETDATE()) AND k.trangThai='DANG_KHAM') THEN N'Đang có khách' ELSE N'Trống' END) ten
             FROM PhongKham p WHERE dangNhanBenh=1 ORDER BY maPhong
             """);
     }

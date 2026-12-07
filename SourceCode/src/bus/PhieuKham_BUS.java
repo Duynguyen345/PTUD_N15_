@@ -25,18 +25,24 @@ public class PhieuKham_BUS {
         return dao.Sql.transaction(con -> {
             if (dao.Sql.one(con,"SELECT maBenhNhan FROM BenhNhan WITH(UPDLOCK,HOLDLOCK) WHERE maBenhNhan=?",benhNhan.getMaBenhNhan())==null)
                 throw new IllegalArgumentException("Hồ sơ bệnh nhân không tồn tại.");
-            if (dao.Sql.one(con,"SELECT TOP 1 maPhieuKham FROM PhieuKham WHERE maBenhNhan=? AND (trangThai='DANG_KHAM' OR (ngayKham=? AND trangThai='CHO_KHAM'))",
+            if (dao.Sql.one(con,"SELECT TOP 1 maPhieuKham FROM PhieuKham WHERE maBenhNhan=? AND ngayKham=? AND trangThai IN ('DANG_KHAM','CHO_KHAM')",
                     benhNhan.getMaBenhNhan(),ngayKham)!=null)
                 throw new IllegalStateException("Bệnh nhân đã có lượt chờ khám hoặc đang khám.");
-            String tenBS=dao.Sql.one(con,"""
-                    SELECT n.hoTen FROM LichLam l WITH(HOLDLOCK)
+            String caHienTai = TiepNhan_BUS.caLuc(java.time.LocalTime.now());
+            var caRows = dao.Sql.query(con,"""
+                    SELECT n.hoTen, COALESCE(l.maPhong,(SELECT MIN(maPhong) FROM PhongKham WHERE maBacSi=n.maNhanVien AND dangNhanBenh=1))
+                    FROM LichLam l WITH(HOLDLOCK)
                     JOIN NhanVien n WITH(HOLDLOCK) ON n.maNhanVien=l.maNhanVien
                     JOIN TaiKhoan t WITH(HOLDLOCK) ON t.maNhanVien=n.maNhanVien
                     WHERE l.ngay=? AND l.ca=? AND n.maNhanVien=? AND n.conLamViec=1
                       AND n.chucVu='BAC_SI' AND t.trangThai='HOAT_DONG'
-                    """,ngayKham,TiepNhan_BUS.caLuc(java.time.LocalTime.now()),maBacSi);
-            if (tenBS==null) throw new IllegalStateException("Bác sĩ không có lịch trực trong ca hiện tại.");
-            String tenPhong=dao.Sql.one(con,"SELECT tenPhong FROM PhongKham WITH(HOLDLOCK) WHERE maPhong=? AND dangNhanBenh=1",maPhong);
+                    """,ngayKham,caHienTai,maBacSi).rows();
+            if (caRows.isEmpty()) throw new IllegalStateException("Bác sĩ không có lịch trực trong ca hiện tại.");
+            String tenBS = caRows.getFirst().get(0);
+            String phongResolved = (maPhong == null || maPhong.isBlank()) ? caRows.getFirst().get(1) : maPhong;
+            if (phongResolved == null || phongResolved.isBlank())
+                throw new IllegalStateException("Bác sĩ chưa được phân phòng trực cho ca " + caHienTai + ". Quản lý cần gán phòng ở Lịch làm việc.");
+            String tenPhong=dao.Sql.one(con,"SELECT tenPhong FROM PhongKham WITH(HOLDLOCK) WHERE maPhong=? AND dangNhanBenh=1",phongResolved);
             if (tenPhong==null) throw new IllegalStateException("Phòng đã ngừng nhận bệnh.");
             if(maLichHen!=null) {
                 var lich=dao.Sql.query(con,"SELECT maBacSi,choGio FROM LichHen WITH(UPDLOCK,HOLDLOCK) WHERE maLich=? AND maBenhNhan=? AND maPhieuKham IS NULL AND trangThai IN ('DA_HEN','DA_DEN') AND CAST(batDau AS date)=?",maLichHen,benhNhan.getMaBenhNhan(),ngayKham).rows();
@@ -46,13 +52,13 @@ public class PhieuKham_BUS {
             }
             var bacSi=new entity.NhanVien(maBacSi);
             bacSi.setHoTen(tenBS);
-            var phong=new entity.PhongKham(maPhong,tenPhong,true);
+            var phong=new entity.PhongKham(phongResolved,tenPhong,true);
             String maPK;
             do { maPK = dao.BoDem_DAO.layMaMoi(con, "PK", ngayKham); }
             while (PhieuKham_DAO.tonTaiMa(con, maPK));
             int stt;
-            do { stt = dao.BoDem_DAO.laySoThuTuTiepTheo(con, ngayKham, maPhong); }
-            while (PhieuKham_DAO.tonTaiSoThuTu(con, ngayKham, maPhong, stt));
+            do { stt = dao.BoDem_DAO.laySoThuTuTiepTheo(con, ngayKham, phongResolved); }
+            while (PhieuKham_DAO.tonTaiSoThuTu(con, ngayKham, phongResolved, stt));
             PhieuKham pk = new PhieuKham();
             pk.setMaPhieuKham(maPK);
             pk.setNgayKham(ngayKham);
@@ -78,6 +84,55 @@ public class PhieuKham_BUS {
                 throw new IllegalStateException("Lịch hẹn khác ngày, đã thay đổi hoặc đã tiếp nhận.");
             return pk;
         });
+    }
+
+    /** Hủy lượt chờ khám (chỉ áp dụng cho phiếu CHO_KHAM trong ngày, chưa khám, chưa có hóa đơn) và ghi Nhật ký nghiệp vụ. */
+    public static void huyChoKham(SessionContext session, String maPhieuKham, String lyDo) {
+        QuyenUtil.kiemTraQuyen(session, ChucVu.LE_TAN);
+        if (maPhieuKham == null || maPhieuKham.isBlank()) throw new IllegalArgumentException("Chọn phiếu chờ khám cần hủy.");
+        String reason = lyDo == null ? "" : lyDo.trim();
+        if (reason.isBlank()) throw new IllegalArgumentException("Nhập lý do hủy lượt chờ khám.");
+        if (reason.length() > 500) throw new IllegalArgumentException("Lý do tối đa 500 ký tự.");
+        LocalDate homNay = LocalDate.now();
+        dao.Sql.transaction(con -> {
+            var rows = dao.Sql.query(con, """
+                SELECT p.trangThai, p.ngayKham, p.maBenhNhan, b.hoTen, p.maNhanVien, n.hoTen, p.maPhong, p.soThuTu
+                FROM PhieuKham p WITH(UPDLOCK,HOLDLOCK)
+                JOIN BenhNhan b ON b.maBenhNhan=p.maBenhNhan
+                JOIN NhanVien n ON n.maNhanVien=p.maNhanVien
+                WHERE p.maPhieuKham=?
+                """, maPhieuKham).rows();
+            if (rows.isEmpty()) throw new IllegalArgumentException("Phiếu khám không còn tồn tại.");
+            var r = rows.getFirst();
+            if (!"CHO_KHAM".equals(r.get(0)))
+                throw new IllegalStateException("Chỉ được hủy phiếu đang ở trạng thái Chờ khám (chưa vào khám).");
+            if (!homNay.toString().equals(r.get(1)))
+                throw new IllegalStateException("Chỉ được hủy phiếu chờ khám của ngày hôm nay.");
+            if (dao.Sql.one(con, "SELECT TOP 1 maHoaDon FROM HoaDon WHERE maPhieuKham=?", maPhieuKham) != null
+                    || dao.Sql.one(con, "SELECT TOP 1 maDichVu FROM ChiDinhDichVu WHERE maPhieuKham=?", maPhieuKham) != null
+                    || dao.Sql.one(con, "SELECT TOP 1 maGhiNhan FROM GhiNhanKham WHERE maPhieuKham=?", maPhieuKham) != null
+                    || dao.Sql.one(con, "SELECT TOP 1 maThuoc FROM ChiTietCapThuoc WHERE maPhieuKham=?", maPhieuKham) != null)
+                throw new IllegalStateException("Phiếu đã phát sinh dữ liệu chuyên môn/hóa đơn, không thể hủy.");
+            dao.Sql.update(con, "UPDATE LichHen SET maPhieuKham=NULL WHERE maPhieuKham=?", maPhieuKham);
+            String chiTiet = String.format("Hủy phiếu %s · BN %s (%s) · BS %s · Phòng %s · STT %s",
+                    maPhieuKham, r.get(3), r.get(2), r.get(5), r.get(6), r.get(7));
+            dao.Sql.update(con, """
+                INSERT INTO NhatKyNghiepVu(maNhanVienThucHien, loaiNghiepVu, doiTuong, chiTiet, lyDo)
+                VALUES(?, 'HUY_PHIEU_CHO', ?, ?, ?)
+                """, session.getMaNhanVien(), maPhieuKham, chiTiet, reason);
+            if (dao.Sql.update(con, "DELETE FROM PhieuKham WHERE maPhieuKham=? AND trangThai='CHO_KHAM'", maPhieuKham) != 1)
+                throw new IllegalStateException("Phiếu vừa đổi trạng thái, không thể hủy.");
+            return null;
+        });
+    }
+
+    public static void huyChoKhamCuaBenhNhan(SessionContext session, String maBenhNhan, String lyDo) {
+        QuyenUtil.kiemTraQuyen(session, ChucVu.LE_TAN);
+        String maPK = dao.Sql.transaction(con -> dao.Sql.one(con,
+                "SELECT TOP 1 maPhieuKham FROM PhieuKham WHERE maBenhNhan=? AND ngayKham=? AND trangThai='CHO_KHAM' ORDER BY maPhieuKham DESC",
+                maBenhNhan, LocalDate.now()));
+        if (maPK == null) throw new IllegalStateException("Bệnh nhân không có phiếu Chờ khám nào trong hôm nay.");
+        huyChoKham(session, maPK, lyDo);
     }
 
     /** Lich su kham toan he thong (man hinh Lich su kham — BAC_SI). */

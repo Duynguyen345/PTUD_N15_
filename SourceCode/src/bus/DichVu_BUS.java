@@ -39,6 +39,39 @@ public class DichVu_BUS {
         return tuKhoa == null || tuKhoa.isBlank() ? new ArrayList<>() : DichVu_DAO.timDanhMuc(tuKhoa.trim());
     }
 
+    public static java.util.List<String> danhSachNhom(SessionContext session) {
+        QuyenUtil.kiemTraQuyen(session, ChucVu.QUAN_LY);
+        return DichVu_DAO.danhSachNhom();
+    }
+
+    public static ArrayList<DichVu> timKiemThongMinh(SessionContext session, String tuKhoa, String nhom,
+                                                     DichVu.PhamViApDung phamVi, TrangThaiDichVu trangThai,
+                                                     String giaTuRaw, String giaDenRaw) {
+        QuyenUtil.kiemTraQuyen(session, ChucVu.QUAN_LY);
+        BigDecimal giaTu = parseGiaLoc(giaTuRaw, "Giá từ không hợp lệ.");
+        BigDecimal giaDen = parseGiaLoc(giaDenRaw, "Giá đến không hợp lệ.");
+        if (giaTu != null && giaDen != null && giaTu.compareTo(giaDen) > 0) {
+            throw new IllegalArgumentException("Giá từ không được lớn hơn giá đến.");
+        }
+        boolean khongDieuKien = (tuKhoa == null || tuKhoa.isBlank())
+                && (nhom == null || nhom.isBlank())
+                && phamVi == null && trangThai == null
+                && giaTu == null && giaDen == null;
+        if (khongDieuKien) return new ArrayList<>();
+        return DichVu_DAO.timKiemThongMinh(tuKhoa, nhom, phamVi, trangThai, giaTu, giaDen);
+    }
+
+    private static BigDecimal parseGiaLoc(String raw, String err) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            BigDecimal v = new BigDecimal(raw.trim().replace(",", "").replace(".", ""));
+            if (v.signum() < 0) throw new IllegalArgumentException(err);
+            return v;
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(err);
+        }
+    }
+
     public static DichVu layDichVuTheoMa(SessionContext session, String maDichVu) {
         QuyenUtil.kiemTraQuyen(session, ChucVu.LE_TAN);
         return DichVu_DAO.layDichVuTheoMa(maDichVu);

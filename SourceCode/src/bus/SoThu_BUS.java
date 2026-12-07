@@ -11,14 +11,20 @@ import java.util.*;
 
 public final class SoThu_BUS {
     private SoThu_BUS() {}
-    public record Dong(String dichVu, String ten, String rang, int soLuong, BigDecimal gia) {}
+    public record Dong(String dichVu, String ten, String rang, int soLuong, BigDecimal gia, String maKeHoach, boolean dangDieuTri) {
+        public Dong(String dichVu, String ten, String rang, int soLuong, BigDecimal gia) {
+            this(dichVu, ten, rang, soLuong, gia, null, false);
+        }
+    }
+
     public static List<Dong> tachDong(List<ChiDinhDichVu> ds) {
         List<Dong> result = new ArrayList<>();
         for (ChiDinhDichVu dv : ds) {
             if (!dv.getChiTietRang().isEmpty()) {
                 for (var r : dv.getChiTietRang().values())
-                    if (r.getTrangThai() == DieuTriRang.TrangThai.XONG)
-                        result.add(new Dong(dv.getMaDichVu(), dv.getTenDichVu(), r.getRang(), 1, r.getGia()));
+                    if (r.getTrangThai() == DieuTriRang.TrangThai.XONG || r.getTrangThai() == DieuTriRang.TrangThai.DANG)
+                        result.add(new Dong(dv.getMaDichVu(), dv.getTenDichVu(), r.getRang(), 1, r.getGia(),
+                                r.getMaKeHoach(), r.getTrangThai() == DieuTriRang.TrangThai.DANG));
                 continue;
             }
             boolean theoRang = dv.getDichVu().getPhamViApDung() == DichVu.PhamViApDung.THEO_RANG;
@@ -33,10 +39,53 @@ public final class SoThu_BUS {
         return result;
     }
 
+    /** Lọc bỏ các dòng liệu trình (maKeHoach) đã được phát hành hóa đơn ở lượt khám trước để tránh thu trùng. */
+    public static List<Dong> tachDongChuaLapHoaDon(SessionContext s, PhieuKham pk, List<ChiDinhDichVu> ds) {
+        QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
+        return Sql.transaction(c -> {
+            String hd = Sql.one(c, "SELECT maHoaDon FROM HoaDon WHERE maPhieuKham=?", pk.getMaPhieuKham());
+            return tachDongChuaLapHoaDon(c, hd, ds);
+        });
+    }
+
+    private static List<Dong> tachDongChuaLapHoaDon(Connection c, String currentHd, List<ChiDinhDichVu> ds) throws SQLException {
+        List<Dong> all = tachDong(ds);
+        List<Dong> result = new ArrayList<>();
+        for (Dong d : all) {
+            if (d.maKeHoach() != null && !d.maKeHoach().isBlank()) {
+                String billedHd = Sql.one(c,
+                        "SELECT TOP 1 maHoaDon FROM DongDieuTri WHERE maKeHoach=? AND (? IS NULL OR maHoaDon<>?)",
+                        d.maKeHoach(), currentHd, currentHd);
+                if (billedHd != null) continue;
+            }
+            result.add(d);
+        }
+        return result;
+    }
+
+    /** Dựng đối tượng entity.HoaDon và thêm từng ChiTietHoaDon để chính Entity tính tổng tiền dẫn xuất (getTongTien). */
+    private static HoaDon dungHoaDon(String maHd, PhieuKham pk, List<Dong> dong, Map<String, BigDecimal> giaRang) {
+        HoaDon hoaDon = maHd == null ? new HoaDon() : new HoaDon(maHd);
+        if (pk != null) {
+            hoaDon.setPhieuKham(pk);
+            if (pk.getBenhNhan() != null) hoaDon.setBenhNhan(pk.getBenhNhan());
+            else if (pk.getMaBenhNhan() != null) hoaDon.setMaBenhNhan(pk.getMaBenhNhan());
+            if (pk.getNhanVien() != null) hoaDon.setNhanVien(pk.getNhanVien());
+            else if (pk.getMaNhanVien() != null) hoaDon.setMaNhanVien(pk.getMaNhanVien());
+        }
+        for (Dong d : dong) {
+            BigDecimal gia = d.rang().isEmpty() ? d.gia() : giaRang.getOrDefault(d.dichVu() + "/" + d.rang(), d.gia());
+            if (gia == null || gia.signum() < 0 || gia.scale() > 2)
+                throw new IllegalArgumentException("Đơn giá không hợp lệ.");
+            ChiTietHoaDon ct = new ChiTietHoaDon(maHd, d.dichVu(), d.rang(), d.soLuong(), gia);
+            hoaDon.themChiTiet(ct);
+        }
+        return hoaDon;
+    }
+
     public static BigDecimal tongChuyen(SessionContext s,PhieuKham pk,List<Dong> dong,Map<String,BigDecimal> giaRang) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.BAC_SI);
-        BigDecimal tong=BigDecimal.ZERO;
-        for(Dong d:dong) tong=tong.add(giaRang.getOrDefault(d.dichVu()+"/"+d.rang(),d.gia()).multiply(BigDecimal.valueOf(d.soLuong())));
+        BigDecimal tong = dungHoaDon(null, pk, dong, giaRang).getTongTien();
         String giam=Sql.transaction(c->Sql.one(c,"SELECT giamGia FROM HoaDon WHERE maPhieuKham=?",pk.getMaPhieuKham()));
         return giam==null?tong:tong.subtract(new BigDecimal(giam));
     }
@@ -44,6 +93,16 @@ public final class SoThu_BUS {
     /** Gọi sau khi đã lưu điều trị, trong cùng giao dịch với hoàn tất phiếu. */
     static BigDecimal phatHanh(Connection c, PhieuKham pk, List<ChiDinhDichVu> dv, Map<String,BigDecimal> giaRang) throws SQLException {
         String hd = Sql.one(c,"SELECT maHoaDon FROM HoaDon WITH(UPDLOCK,HOLDLOCK) WHERE maPhieuKham=?",pk.getMaPhieuKham());
+        var lines = tachDongChuaLapHoaDon(c, hd, dv);
+        if (lines.isEmpty()) {
+            if (hd != null) {
+                if (Sql.one(c,"SELECT TOP 1 id FROM DotThanhToan WHERE maHoaDon=?",hd)!=null)
+                    throw new IllegalStateException("Hóa đơn đã có đợt thu.");
+                Sql.update(c,"DELETE DongDieuTri WHERE maHoaDon=?",hd);
+                Sql.update(c,"DELETE HoaDon WHERE maHoaDon=?",hd);
+            }
+            return BigDecimal.ZERO;
+        }
         if (hd==null) {
             hd=BoDem_DAO.layMaMoi(c,"HD",LocalDate.now());
             Sql.update(c,"INSERT HoaDon(maHoaDon,maPhieuKham,maBenhNhan,maNhanVien,ngayThu,hinhThucThanhToan) VALUES(?,?,?,?,SYSDATETIME(),'TIEN_MAT')",
@@ -53,18 +112,18 @@ public final class SoThu_BUS {
                 throw new IllegalStateException("Hóa đơn đã có đợt thu.");
             Sql.update(c,"DELETE DongDieuTri WHERE maHoaDon=?",hd);
         }
-        BigDecimal tong=BigDecimal.ZERO;
-        for (Dong d : tachDong(dv)) {
-            BigDecimal gia = d.rang().isEmpty() ? d.gia() : giaRang.getOrDefault(d.dichVu()+"/"+d.rang(),d.gia());
-            if (gia==null || gia.signum()<0 || gia.scale()>2) throw new IllegalArgumentException("Đơn giá không hợp lệ.");
-            Sql.update(c,"INSERT DongDieuTri(maHoaDon,maDichVu,tenDichVu,soRang,soLuong,donGia) VALUES(?,?,?,?,?,?)",
-                    hd,d.dichVu(),d.ten(),d.rang().isEmpty()?null:d.rang(),d.soLuong(),gia);
-            tong=tong.add(gia.multiply(BigDecimal.valueOf(d.soLuong())));
+        HoaDon hoaDon = dungHoaDon(hd, pk, lines, giaRang);
+        var chiTiets = hoaDon.getChiTiets();
+        for (int i = 0; i < lines.size(); i++) {
+            Dong d = lines.get(i);
+            ChiTietHoaDon ct = chiTiets.get(i);
+            Sql.update(c,"INSERT DongDieuTri(maHoaDon,maDichVu,tenDichVu,soRang,soLuong,donGia,maKeHoach) VALUES(?,?,?,?,?,?,?)",
+                    hd, ct.getMaDichVu(), d.ten(), ct.getSoRang().isEmpty() ? null : ct.getSoRang(), ct.getSoLuong(), ct.getDonGia(), d.maKeHoach());
         }
+        BigDecimal tong = hoaDon.getTongTien();
         if(Sql.update(c,"UPDATE HoaDon SET daThanhToan=CASE WHEN giamGia=? THEN 1 ELSE 0 END WHERE maHoaDon=? AND giamGia<=?",tong,hd,tong)!=1)
             throw new IllegalArgumentException("Giá trị sau sửa thấp hơn giảm giá đã duyệt.");
         return new BigDecimal(Sql.one(c,"SELECT tong FROM SoHoaDon WHERE maHoaDon=?",hd));
-
     }
 
     public static Sql.Grid danhSach(SessionContext s, String tuKhoa, String tt, LocalDate tu, LocalDate den) {
@@ -85,7 +144,7 @@ public final class SoThu_BUS {
     private static Sql.Grid hoaDon(String tuKhoa,String tt,LocalDate tu,LocalDate den,boolean congNo) {
         String k="%"+tuKhoa.trim().replace("!","!!").replace("%","!%").replace("_","!_").replace("[","![")+"%";
         String sql="""
-            SELECT h.maHoaDon [Mã HĐ],h.maPhieuKham [Phiếu],h.maBenhNhan [Mã BN],h.hoTen [Bệnh nhân],
+            SELECT TOP 50 h.maHoaDon [Mã HĐ],h.maPhieuKham [Phiếu],h.maBenhNhan [Mã BN],h.hoTen [Bệnh nhân],
               h.tong [Tổng tiền],h.daThu [Đã thu],h.conNo [Còn nợ],h.trangThai [Trạng thái],
               CAST(h.ngayLap AS date) [Ngày lập],p.ngayHenTiep [Tái khám],h.giamGia [Giảm giá],b.soDienThoai [SĐT]
             FROM SoHoaDon h JOIN BenhNhan b ON b.maBenhNhan=h.maBenhNhan
@@ -107,8 +166,19 @@ public final class SoThu_BUS {
                 throw new IllegalArgumentException("Hóa đơn không còn tồn tại.");
             var header=Sql.query(c,"""
                     SELECT h.maHoaDon,CAST(h.ngayLap AS date),h.hoTen,h.maBenhNhan,b.soDienThoai,
-                           h.giamGia,h.tong,h.daThu,h.conNo
-                    FROM SoHoaDon h JOIN BenhNhan b ON b.maBenhNhan=h.maBenhNhan WHERE h.maHoaDon=?
+                           h.giamGia,h.tong,h.daThu,h.conNo,
+                           CONVERT(varchar(16),h.ngayLap,120),
+                           COALESCE(h.maPhieuKham,''),
+                           COALESCE(bs.hoTen,N''),
+                           h.trangThai,
+                           COALESCE(nv.hoTen,N'')
+                    FROM SoHoaDon h
+                    JOIN BenhNhan b ON b.maBenhNhan=h.maBenhNhan
+                    JOIN HoaDon hd ON hd.maHoaDon=h.maHoaDon
+                    LEFT JOIN PhieuKham p ON p.maPhieuKham=h.maPhieuKham
+                    LEFT JOIN NhanVien bs ON bs.maNhanVien=p.maNhanVien
+                    LEFT JOIN NhanVien nv ON nv.maNhanVien=hd.maNhanVien
+                    WHERE h.maHoaDon=?
                     """,hd).rows().getFirst();
             return new PhieuThu(header,Sql.query(c,DONG_DIEU_TRI,hd),Sql.query(c,DOT_THU,hd));
         });
@@ -169,6 +239,38 @@ public final class SoThu_BUS {
     public static void thu(SessionContext s,String hd,BigDecimal soTien,String hinhThuc) {
         thu(s,hd,soTien,hinhThuc,null);
     }
+    /**
+     * Kiểm tra hóa đơn có được phép đặt cọc / thu theo đợt hay không.
+     * Quy tắc chuẩn:
+     * 1) Thủ thuật đã Hoàn thành (XONG) -> BẮT BUỘC thanh toán đủ 100% (không ghi nợ).
+     * 2) Chỉ cho phép đặt cọc / trả theo đợt khi hóa đơn thuộc liệu trình ĐANG điều trị nhiều buổi (trangThai = 'DANG',
+     *    ví dụ Niềng răng trọn gói, Implant 2 giai đoạn...) hoặc đã có đợt cọc/thu trước (đang theo dõi ở tab Còn nợ).
+     */
+    public static boolean choPhepTraTheoDot(SessionContext s, String hd) {
+        QuyenUtil.kiemTraQuyen(s, ChucVu.LE_TAN, ChucVu.QUAN_LY);
+        return Sql.transaction(c -> choPhepTraTheoDot(c, hd));
+    }
+
+    private static boolean choPhepTraTheoDot(Connection c, String hd) throws SQLException {
+        return Sql.one(c, """
+            SELECT TOP 1 1
+            FROM SoHoaDon s
+            WHERE s.maHoaDon = ? AND (
+                s.daThu > 0
+                OR EXISTS (
+                    SELECT 1 FROM DongDieuTri d
+                    JOIN ChiTietDieuTriRang r ON r.maKeHoach = d.maKeHoach AND r.maPhieuKham = s.maPhieuKham
+                    WHERE d.maHoaDon = s.maHoaDon AND r.trangThai = 'DANG'
+                )
+                OR EXISTS (
+                    SELECT 1 FROM DongDieuTri d
+                    JOIN DichVu dv ON dv.maDichVu = d.maDichVu
+                    WHERE d.maHoaDon = s.maHoaDon AND dv.nhomDichVu IN (N'Test', N'Thử')
+                )
+            )
+            """, hd) != null;
+    }
+
     public static void thu(SessionContext s,String hd,BigDecimal soTien,String hinhThuc,BigDecimal duNoDaXem) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN);
         if(soTien.signum()<=0 || soTien.scale()>2 || !Set.of("TIEN_MAT","CHUYEN_KHOAN").contains(hinhThuc))
@@ -181,6 +283,9 @@ public final class SoThu_BUS {
             if(duNoDaXem!=null && no.compareTo(duNoDaXem)!=0)
                 throw new IllegalStateException("Số dư vừa thay đổi. Làm mới hóa đơn và kiểm tra lại.");
             if(soTien.compareTo(no)>0) throw new IllegalArgumentException("Số thu vượt dư nợ "+no.toPlainString());
+            if(soTien.compareTo(no)<0 && !choPhepTraTheoDot(c,hd))
+                throw new IllegalArgumentException("Dịch vụ đã hoàn thành bắt buộc thanh toán đủ 100% ("
+                        + util.FormatUtil.tien(no) + "). Chỉ liệu trình Đang điều trị nhiều buổi mới được đặt cọc / thu theo đợt.");
             Sql.update(c,"INSERT DotThanhToan(maHoaDon,soTien,hinhThuc,maNhanVien,maCa) VALUES(?,?,?,?,?)",hd,soTien,hinhThuc,s.getMaNhanVien(),ca);
             if(no.compareTo(soTien)==0) Sql.update(c,"UPDATE HoaDon SET daThanhToan=1 WHERE maHoaDon=?",hd);
             return null;
@@ -269,6 +374,44 @@ public final class SoThu_BUS {
             return null;
         });
     }
+    /** Quản lý chốt ca thay khi lễ tân ca trước quên chốt khiến quầy thu ngân bị khóa. */
+    public static void chotCaThay(SessionContext s, String maCa, String lyDo) {
+        QuyenUtil.kiemTraQuyen(s, ChucVu.QUAN_LY);
+        if (maCa == null || maCa.isBlank()) throw new IllegalArgumentException("Chọn ca đang mở cần chốt thay.");
+        String reason = lyDo == null ? "" : lyDo.trim();
+        if (reason.isBlank()) throw new IllegalArgumentException("Nhập lý do chốt ca thay để lưu nhật ký đối soát.");
+        if (reason.length() > 500) throw new IllegalArgumentException("Lý do tối đa 500 ký tự.");
+        Sql.transaction(c -> {
+            var rows = Sql.query(c, """
+                SELECT c.maNhanVien, n.hoTen
+                FROM CaThuNgan c WITH(UPDLOCK,HOLDLOCK)
+                JOIN NhanVien n ON n.maNhanVien=c.maNhanVien
+                WHERE c.maCa=? AND c.trangThai='DANG_MO'
+                """, maCa).rows();
+            if (rows.isEmpty()) throw new IllegalStateException("Ca thu ngân không còn ở trạng thái đang mở.");
+            String nvMo = rows.getFirst().get(0);
+            String tenNvMo = rows.getFirst().get(1);
+            String receiver = s.getMaNhanVien() + " · " + s.getHoTen() + " (QL chốt thay)";
+            if (receiver.length() > 150) receiver = receiver.substring(0, 150);
+            Sql.update(c, """
+                UPDATE CaThuNgan SET trangThai='DA_CHOT',thoiGianChot=SYSDATETIME(),nguoiNhan=?,
+                  tienMat=a.tm,chuyenKhoan=a.ck,the=a.the,doanhThuDichVu=a.tm+a.ck+a.the,phiThuHo=0
+                FROM CaThuNgan CROSS APPLY(SELECT
+                  COALESCE(SUM(CASE WHEN hinhThuc='TIEN_MAT' THEN soTien END),0) tm,
+                  COALESCE(SUM(CASE WHEN hinhThuc='CHUYEN_KHOAN' THEN soTien END),0) ck,
+                  COALESCE(SUM(CASE WHEN hinhThuc='THE' THEN soTien END),0) the
+                  FROM DotThanhToan WHERE maCa=?)a WHERE CaThuNgan.maCa=?
+                """, receiver, maCa, maCa);
+            String chiTiet = String.format("Quản lý %s chốt thay ca %s của lễ tân %s (%s)",
+                    s.getHoTen(), maCa, tenNvMo, nvMo);
+            Sql.update(c, """
+                INSERT INTO NhatKyNghiepVu(maNhanVienThucHien, loaiNghiepVu, doiTuong, chiTiet, lyDo)
+                VALUES(?, 'CHOT_CA_THAY', ?, ?, ?)
+                """, s.getMaNhanVien(), maCa, chiTiet, reason);
+            return null;
+        });
+    }
+
     public static Sql.Grid ca(SessionContext s) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.read("""

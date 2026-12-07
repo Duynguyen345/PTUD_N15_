@@ -27,6 +27,21 @@ public final class HangHoa_BUS {
         return tuKhoa == null || tuKhoa.isBlank() ? new ArrayList<>() : HangHoa_DAO.timDanhMuc(tuKhoa.trim());
     }
 
+    public static java.util.List<String> danhSachDonVi(SessionContext session) {
+        QuyenUtil.kiemTraQuyen(session, ChucVu.QUAN_LY);
+        return HangHoa_DAO.danhSachDonVi();
+    }
+
+    public static ArrayList<HangHoa> timKiemThongMinh(SessionContext session, String tuKhoa,
+                                                     String tinhTrangTon, String donVi) {
+        QuyenUtil.kiemTraQuyen(session, ChucVu.QUAN_LY);
+        boolean khongDieuKien = (tuKhoa == null || tuKhoa.isBlank())
+                && (tinhTrangTon == null || tinhTrangTon.isBlank())
+                && (donVi == null || donVi.isBlank());
+        if (khongDieuKien) return new ArrayList<>();
+        return HangHoa_DAO.timKiemThongMinh(tuKhoa, tinhTrangTon, donVi);
+    }
+
 
     private static HangHoa duLieu(String ma, String ten, String donVi, String soLuong, String mucToiThieu) {
         String tenHopLe = ValidateUtil.khongRong(ten, MaThongBao.VL15);

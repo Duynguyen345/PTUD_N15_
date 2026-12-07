@@ -313,6 +313,8 @@ public class KhamBenh_BUS {
                 batDau = true;
                 PhieuKham_DAO.khoaPhieu(con, ma);
                 PhieuKham pk = layPhieuCuaToi(s, ma);
+                if (pk.getNgayKham() != null && pk.getNgayKham().isBefore(LocalDate.now()))
+                    throw new IllegalStateException("Không thể khám hoặc chỉnh sửa phiếu của ngày quá khứ (" + util.FormatUtil.ngay(pk.getNgayKham()) + ").");
                 if (pk.getTrangThai() != TrangThaiPhieuKham.DANG_KHAM)
                     throw new IllegalArgumentException(MaThongBao.TB10);
                 if (pk.getPhienBan() != data.getPhienBan())

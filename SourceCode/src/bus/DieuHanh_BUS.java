@@ -14,7 +14,12 @@ public final class DieuHanh_BUS {
     private static void leTan(SessionContext s) { QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN); }
     public static Sql.Grid nhanVien(SessionContext s,boolean nhaSi) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
-        return Sql.read("SELECT n.maNhanVien [Mã],n.hoTen [Họ tên],n.chuyenKhoa [Chuyên khoa] FROM NhanVien n JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien WHERE n.conLamViec=1 AND t.trangThai='HOAT_DONG' AND n.chucVu IN ('BAC_SI','LE_TAN','QUAN_LY') AND (?=0 OR n.chucVu='BAC_SI') ORDER BY hoTen",nhaSi?1:0);
+        return Sql.read("""
+            SELECT n.maNhanVien [Mã],n.hoTen [Họ tên],n.chuyenKhoa [Chuyên khoa],n.chucVu [Vai trò]
+            FROM NhanVien n JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien
+            WHERE n.conLamViec=1 AND t.trangThai='HOAT_DONG' AND n.chucVu IN ('BAC_SI','LE_TAN') AND (?=0 OR n.chucVu='BAC_SI')
+            ORDER BY CASE n.chucVu WHEN 'BAC_SI' THEN 0 ELSE 1 END, n.hoTen
+            """,nhaSi?1:0);
     }
     public static void chuyenKhoa(SessionContext s,String nv,String ck) {
         quanLy(s);
@@ -24,8 +29,22 @@ public final class DieuHanh_BUS {
     public static Sql.Grid lichLam(SessionContext s,LocalDate ngay) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.BAC_SI,ChucVu.QUAN_LY);
         LocalDate dau=ngay.with(java.time.DayOfWeek.MONDAY);
-        return Sql.read("SELECT l.ngay [Ngày],l.ca [Ca],n.hoTen [Nhân viên],l.maPhong [Phòng],l.ghiChu [Ghi chú] FROM LichLam l JOIN NhanVien n ON n.maNhanVien=l.maNhanVien WHERE (?=1 OR l.maNhanVien=?) AND n.chucVu IN ('BAC_SI','LE_TAN','QUAN_LY') AND ngay BETWEEN ? AND ? ORDER BY ngay,ca,hoTen",
-                s.getChucVu()==ChucVu.QUAN_LY?1:0,s.getMaNhanVien(),dau,dau.plusDays(6));
+        return Sql.read("""
+            SELECT l.ngay [Ngày],l.ca [Ca],n.hoTen [Nhân viên],l.maPhong [Phòng],l.ghiChu [Ghi chú],
+                   l.maNhanVien,n.chucVu,COALESCE(p.tenPhong,N'') [Tên phòng]
+            FROM LichLam l JOIN NhanVien n ON n.maNhanVien=l.maNhanVien
+            LEFT JOIN PhongKham p ON p.maPhong=l.maPhong
+            WHERE (?=1 OR l.maNhanVien=?) AND n.chucVu IN ('BAC_SI','LE_TAN','QUAN_LY') AND ngay BETWEEN ? AND ?
+            ORDER BY ngay,ca,CASE n.chucVu WHEN 'BAC_SI' THEN 0 WHEN 'LE_TAN' THEN 1 ELSE 2 END,hoTen
+            """,s.getChucVu()==ChucVu.QUAN_LY?1:0,s.getMaNhanVien(),dau,dau.plusDays(6));
+    }
+    public static boolean caDaQua(LocalDate ngay,String ca) {
+        if(ngay==null) return true;
+        LocalDate homNay=LocalDate.now();
+        if(ngay.isBefore(homNay)) return true;
+        if(ngay.isAfter(homNay)) return false;
+        int gio=LocalTime.now().getHour();
+        return ("Sáng".equals(ca)&&gio>=12)||("Chiều".equals(ca)&&gio>=18);
     }
     public static void xepCa(SessionContext s,String nv,LocalDate ngay,String ca,String note) {
         xepCa(s,nv,ngay,ca,note,null);
@@ -33,13 +52,212 @@ public final class DieuHanh_BUS {
     public static void xepCa(SessionContext s,String nv,LocalDate ngay,String ca,String note,String phong) {
         quanLy(s);
         if(!Set.of("Sáng","Chiều","Tối").contains(ca)) throw new IllegalArgumentException("Chọn ca làm việc.");
+        if(caDaQua(ngay,ca)) throw new IllegalArgumentException("Không thể phân ca cho thời gian đã qua.");
         Sql.transaction(c-> {
             if(Sql.one(c,"SELECT 1 FROM LichLam WITH(UPDLOCK,HOLDLOCK) WHERE maNhanVien=? AND ngay=? AND ca=?",nv,ngay,ca)!=null)
                 throw new IllegalArgumentException("Nhân viên đã được xếp ca này.");
-            String role=Sql.one(c,"SELECT chucVu FROM NhanVien WHERE maNhanVien=? AND conLamViec=1 AND chucVu IN ('BAC_SI','LE_TAN','QUAN_LY')",nv);
-            if(role==null) throw new IllegalArgumentException("Chọn nhân viên đang làm việc.");
-            Sql.update(c,"INSERT LichLam(maNhanVien,ngay,ca,ghiChu,maPhong) VALUES(?,?,?,?,?)",nv,ngay,ca,note,"BAC_SI".equals(role)?phong:null); return null;
+            String role=Sql.one(c,"SELECT chucVu FROM NhanVien WHERE maNhanVien=? AND conLamViec=1 AND chucVu IN ('BAC_SI','LE_TAN')",nv);
+            if(role==null) throw new IllegalArgumentException("Chỉ phân ca cho Bác sĩ hoặc Lễ tân đang làm việc.");
+            String resolvedPhong = null;
+            if ("BAC_SI".equals(role)) {
+                String candidate = (phong == null || phong.isBlank())
+                        ? Sql.one(c, "SELECT MIN(maPhong) FROM PhongKham WHERE maBacSi=? AND dangNhanBenh=1", nv)
+                        : phong;
+                resolvedPhong = (candidate == null || candidate.isBlank()) ? null : candidate;
+                if (resolvedPhong != null) {
+                    if (Sql.one(c, "SELECT 1 FROM PhongKham WHERE maPhong=? AND dangNhanBenh=1", resolvedPhong) == null)
+                        throw new IllegalArgumentException("Phòng trực không tồn tại hoặc đã ngừng nhận bệnh.");
+                    String trung = Sql.one(c, "SELECT n.hoTen FROM LichLam l WITH(UPDLOCK,HOLDLOCK) JOIN NhanVien n ON n.maNhanVien=l.maNhanVien WHERE l.ngay=? AND l.ca=? AND l.maPhong=?", ngay, ca, resolvedPhong);
+                    if (trung != null)
+                        throw new IllegalArgumentException("Phòng " + resolvedPhong + " đã được xếp cho " + trung + " trong ca " + ca + ".");
+                }
+            }
+            Sql.update(c,"INSERT LichLam(maNhanVien,ngay,ca,ghiChu,maPhong) VALUES(?,?,?,?,?)",nv,ngay,ca,note,resolvedPhong); return null;
         });
+    }
+    public static void xoaCa(SessionContext s,String nv,LocalDate ngay,String ca) {
+        quanLy(s);
+        if(nv==null||nv.isBlank()||!Set.of("Sáng","Chiều","Tối").contains(ca)) throw new IllegalArgumentException("Chọn ca cần xóa.");
+        if(caDaQua(ngay,ca)) throw new IllegalArgumentException("Không thể xóa ca đã qua.");
+        Sql.transaction(c-> {
+            if(Sql.update(c,"DELETE FROM LichLam WHERE maNhanVien=? AND ngay=? AND ca=?",nv,ngay,ca)!=1)
+                throw new IllegalArgumentException("Không tìm thấy ca làm việc để xóa.");
+            return null;
+        });
+    }
+    public record XemTruocThayCa(String maPhong, String tenPhong, int soPhieuCho, int soPhieuDangKham, int soLichHen) {}
+    public record KetQuaThayCa(String bsCu, String tenBsCu, String bsMoi, String tenBsMoi, String maPhong, LocalDate ngay,
+                               String ca, int soPhieuCho, int soPhieuDangKham, int soLichHenChuyen,
+                               List<String> lichHenCanXacNhan, List<String> lichHenTrungGio) {}
+
+    private static LocalDateTime[] khungGioCa(LocalDate ngay, String ca) {
+        return switch (ca) {
+            case "Sáng" -> new LocalDateTime[]{ngay.atStartOfDay(), ngay.atTime(12, 0)};
+            case "Chiều" -> new LocalDateTime[]{ngay.atTime(12, 0), ngay.atTime(18, 0)};
+            default -> new LocalDateTime[]{ngay.atTime(18, 0), ngay.plusDays(1).atStartOfDay()};
+        };
+    }
+
+    public static XemTruocThayCa xemTruocThayCa(SessionContext s, String bsCu, LocalDate ngay, String ca) {
+        quanLy(s);
+        var info = Sql.read("""
+            SELECT COALESCE(l.maPhong, ''), COALESCE(p.tenPhong, N'')
+            FROM LichLam l LEFT JOIN PhongKham p ON p.maPhong=l.maPhong
+            WHERE l.maNhanVien=? AND l.ngay=? AND l.ca=?
+            """, bsCu, ngay, ca).rows();
+        if (info.isEmpty()) throw new IllegalArgumentException("Không tìm thấy ca trực cần thay.");
+        String maPhong = info.getFirst().get(0);
+        String tenPhong = info.getFirst().get(1);
+        int cho = Integer.parseInt(Sql.read(
+                "SELECT COUNT(*) FROM PhieuKham WHERE maNhanVien=? AND ngayKham=? AND trangThai='CHO_KHAM' AND (?='' OR maPhong=?)",
+                bsCu, ngay, maPhong, maPhong).rows().getFirst().getFirst());
+        int dang = Integer.parseInt(Sql.read(
+                "SELECT COUNT(*) FROM PhieuKham WHERE maNhanVien=? AND ngayKham=? AND trangThai='DANG_KHAM' AND (?='' OR maPhong=?)",
+                bsCu, ngay, maPhong, maPhong).rows().getFirst().getFirst());
+        var khung = khungGioCa(ngay, ca);
+        int hen = Integer.parseInt(Sql.read("""
+            SELECT COUNT(*) FROM LichHen
+            WHERE maBacSi=? AND maPhieuKham IS NULL AND trangThai IN ('DA_HEN','DA_DEN')
+              AND batDau>=? AND batDau<?
+            """, bsCu, khung[0], khung[1]).rows().getFirst().getFirst());
+        return new XemTruocThayCa(maPhong, tenPhong, cho, dang, hen);
+    }
+
+    /** Thay ca bác sĩ đột xuất trong 1 transaction: đổi LichLam, chuyển phiếu CHO_KHAM/DANG_KHAM (giữ STT), cập nhật LichHen và ghi NhatKyNghiepVu. */
+    public static KetQuaThayCa thayCa(SessionContext s, String bsCu, String bsMoi, LocalDate ngay, String ca, String lyDo) {
+        quanLy(s);
+        if (bsCu == null || bsCu.isBlank() || bsMoi == null || bsMoi.isBlank())
+            throw new IllegalArgumentException("Chọn bác sĩ thay thế.");
+        if (bsCu.equals(bsMoi))
+            throw new IllegalArgumentException("Bác sĩ thay thế phải khác bác sĩ hiện tại.");
+        if (!Set.of("Sáng", "Chiều", "Tối").contains(ca))
+            throw new IllegalArgumentException("Ca làm việc không hợp lệ.");
+        if (caDaQua(ngay, ca))
+            throw new IllegalArgumentException("Không thể thay ca cho khung giờ đã qua.");
+        String reason = lyDo == null ? "" : lyDo.trim();
+        if (reason.isBlank())
+            throw new IllegalArgumentException("Nhập lý do thay ca để lưu nhật ký đối soát.");
+        if (reason.length() > 500)
+            throw new IllegalArgumentException("Lý do thay ca tối đa 500 ký tự.");
+
+        return Sql.transaction(c -> {
+            var oldShift = Sql.query(c, """
+                SELECT n.hoTen, COALESCE(l.maPhong, ''), COALESCE(l.ghiChu, N'')
+                FROM LichLam l WITH(UPDLOCK,HOLDLOCK)
+                JOIN NhanVien n ON n.maNhanVien=l.maNhanVien
+                WHERE l.maNhanVien=? AND l.ngay=? AND l.ca=? AND n.chucVu='BAC_SI'
+                """, bsCu, ngay, ca).rows();
+            if (oldShift.isEmpty())
+                throw new IllegalArgumentException("Không tìm thấy ca trực của bác sĩ cũ.");
+            String tenBsCu = oldShift.getFirst().get(0);
+            String maPhong = oldShift.getFirst().get(1);
+            String ghiChuCu = oldShift.getFirst().get(2);
+
+            String tenBsMoi = Sql.one(c, """
+                SELECT n.hoTen FROM NhanVien n WITH(UPDLOCK,HOLDLOCK)
+                JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien
+                WHERE n.maNhanVien=? AND n.chucVu='BAC_SI' AND n.conLamViec=1 AND t.trangThai='HOAT_DONG'
+                """, bsMoi);
+            if (tenBsMoi == null)
+                throw new IllegalArgumentException("Bác sĩ thay thế không còn làm việc hoặc tài khoản bị khóa.");
+            if (Sql.one(c, "SELECT 1 FROM LichLam WITH(UPDLOCK,HOLDLOCK) WHERE maNhanVien=? AND ngay=? AND ca=?", bsMoi, ngay, ca) != null)
+                throw new IllegalArgumentException("Bác sĩ " + tenBsMoi + " đã có lịch trực trong ca " + ca + " ngày " + util.FormatUtil.ngay(ngay) + ".");
+
+            int soDangKham = Integer.parseInt(Sql.one(c, """
+                SELECT COUNT(*) FROM PhieuKham WITH(UPDLOCK,HOLDLOCK)
+                WHERE maNhanVien=? AND ngayKham=? AND trangThai='DANG_KHAM' AND (?='' OR maPhong=?)
+                """, bsCu, ngay, maPhong, maPhong));
+            if (soDangKham > 0 && Sql.one(c,
+                    "SELECT TOP 1 maPhieuKham FROM PhieuKham WHERE maNhanVien=? AND ngayKham=? AND trangThai='DANG_KHAM'",
+                    bsMoi, ngay) != null)
+                throw new IllegalStateException("Bác sĩ " + tenBsMoi + " đang khám bệnh nhân khác, không thể nhận bàn giao ca đang khám.");
+
+            int soChoKham = Integer.parseInt(Sql.one(c, """
+                SELECT COUNT(*) FROM PhieuKham WITH(UPDLOCK,HOLDLOCK)
+                WHERE maNhanVien=? AND ngayKham=? AND trangThai='CHO_KHAM' AND (?='' OR maPhong=?)
+                """, bsCu, ngay, maPhong, maPhong));
+
+            String ghiChuMoi = (ghiChuCu.isBlank() ? "" : ghiChuCu + " | ") + "Thay " + tenBsCu + ": " + reason;
+            if (ghiChuMoi.length() > 250) ghiChuMoi = ghiChuMoi.substring(0, 250);
+
+            // 1. Đổi LichLam sang bác sĩ thay thế (giữ nguyên ngày, ca, phòng)
+            Sql.update(c, "UPDATE LichLam SET maNhanVien=?, ghiChu=? WHERE maNhanVien=? AND ngay=? AND ca=?",
+                    bsMoi, ghiChuMoi, bsCu, ngay, ca);
+
+            // 2. Chuyển toàn bộ phiếu CHO_KHAM và DANG_KHAM ngày đó ở phòng đó sang bác sĩ thay thế (giữ nguyên STT)
+            Sql.update(c, """
+                UPDATE PhieuKham SET maNhanVien=?
+                WHERE maNhanVien=? AND ngayKham=? AND trangThai IN ('CHO_KHAM','DANG_KHAM')
+                  AND (?='' OR maPhong=?)
+                """, bsMoi, bsCu, ngay, maPhong, maPhong);
+
+            // 3. Chuyển các LichHen sắp tới trong ca chưa lập phiếu sang bác sĩ thay thế (tách riêng nếu trùng giờ)
+            var khung = khungGioCa(ngay, ca);
+            var dsHen = Sql.query(c, """
+                SELECT l.maLich, l.batDau, l.ketThuc, l.choGio, b.hoTen, COALESCE(b.soDienThoai, '')
+                FROM LichHen l WITH(UPDLOCK,HOLDLOCK)
+                JOIN BenhNhan b ON b.maBenhNhan=l.maBenhNhan
+                WHERE l.maBacSi=? AND l.maPhieuKham IS NULL AND l.trangThai IN ('DA_HEN','DA_DEN')
+                  AND l.batDau>=? AND l.batDau<?
+                ORDER BY l.batDau, l.maLich
+                """, bsCu, khung[0], khung[1]).rows();
+
+            List<String> canXacNhan = new ArrayList<>();
+            List<String> trungGio = new ArrayList<>();
+            for (var h : dsHen) {
+                String maLich = h.get(0);
+                var bd = LocalDateTime.parse(h.get(1).replace(' ', 'T'));
+                var kt = LocalDateTime.parse(h.get(2).replace(' ', 'T'));
+                boolean choGio = "1".equals(h.get(3));
+                String gioStr = choGio ? "Chờ xác nhận giờ"
+                        : bd.toLocalTime().toString().substring(0, 5) + "–" + kt.toLocalTime().toString().substring(0, 5);
+                String moTa = maLich + " · " + gioStr + " · " + h.get(4) + (h.get(5).isBlank() ? "" : " (" + h.get(5) + ")");
+                boolean biTrung = !choGio && Sql.one(c, """
+                    SELECT TOP 1 maLich FROM LichHen WITH(UPDLOCK,HOLDLOCK)
+                    WHERE maBacSi=? AND maLich<>? AND choGio=0 AND trangThai IN ('DA_HEN','DA_DEN')
+                      AND batDau<? AND ketThuc>?
+                    """, bsMoi, maLich, kt, bd) != null;
+                if (biTrung) {
+                    trungGio.add(moTa);
+                } else {
+                    Sql.update(c, "UPDATE LichHen SET maBacSi=? WHERE maLich=?", bsMoi, maLich);
+                    canXacNhan.add(moTa);
+                }
+            }
+
+            // 4. Ghi NhatKyNghiepVu để đối soát
+            String doiTuong = util.FormatUtil.ngay(ngay) + " · Ca " + ca + (maPhong.isBlank() ? "" : " · " + maPhong);
+            String chiTiet = String.format(
+                    "Đổi BS %s (%s) → %s (%s) | Chuyển %d phiếu Chờ khám, %d phiếu Đang khám (giữ nguyên STT) | Cập nhật %d lịch hẹn%s",
+                    tenBsCu, bsCu, tenBsMoi, bsMoi, soChoKham, soDangKham, canXacNhan.size(),
+                    trungGio.isEmpty() ? "" : ", " + trungGio.size() + " lịch trùng giờ cần lễ tân liên hệ đổi");
+            Sql.update(c, """
+                INSERT INTO NhatKyNghiepVu(maNhanVienThucHien, loaiNghiepVu, doiTuong, chiTiet, lyDo)
+                VALUES(?, 'THAY_CA_BAC_SI', ?, ?, ?)
+                """, s.getMaNhanVien(), doiTuong, chiTiet, reason);
+
+            return new KetQuaThayCa(bsCu, tenBsCu, bsMoi, tenBsMoi, maPhong, ngay, ca,
+                    soChoKham, soDangKham, canXacNhan.size(), canXacNhan, trungGio);
+        });
+    }
+
+    public static Sql.Grid nhatKyNghiepVu(SessionContext s) {
+        quanLy(s);
+        return Sql.read("""
+            SELECT CONVERT(varchar(16), k.thoiDiem, 120) [Thời điểm],
+                   n.hoTen [Người thực hiện],
+                   CASE k.loaiNghiepVu
+                        WHEN 'THAY_CA_BAC_SI' THEN N'Thay ca bác sĩ'
+                        WHEN 'HUY_PHIEU_CHO' THEN N'Hủy lượt chờ khám'
+                        WHEN 'CHOT_CA_THAY' THEN N'Quản lý chốt ca thay'
+                        ELSE k.loaiNghiepVu END [Nghiệp vụ],
+                   COALESCE(k.doiTuong, N'') [Ca / Phòng],
+                   k.lyDo [Lý do],
+                   k.chiTiet [Chi tiết]
+            FROM NhatKyNghiepVu k
+            JOIN NhanVien n ON n.maNhanVien=k.maNhanVienThucHien
+            ORDER BY k.thoiDiem DESC, k.id DESC
+            """);
     }
     public static Sql.Grid lichHen(SessionContext s,LocalDate ngay) {
         return lichHen(s,ngay,ngay);
@@ -108,6 +326,8 @@ public final class DieuHanh_BUS {
         String status=tt.equals("Đã tới quầy")?"DA_DEN":"DA_HEN";
         if(status.equals("DA_DEN") && !dau.toLocalDate().equals(LocalDate.now())) throw new IllegalArgumentException("Chỉ ghi nhận tới quầy trong ngày hẹn.");
         if(!cuoi.isAfter(dau) || !cuoi.toLocalDate().equals(dau.toLocalDate())) throw new IllegalArgumentException("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.");
+        if(dau.toLocalTime().isBefore(LocalTime.of(7, 0))) throw new IllegalArgumentException("Khung giờ đặt lịch phải từ 07:00 trở đi (trong giờ hoạt động phòng khám).");
+        if(Duration.between(dau, cuoi).toMinutes() > 240) throw new IllegalArgumentException("Thời lượng một lịch hẹn tối đa 4 giờ.");
         Sql.transaction(c->{
             String target=id;
             if(phieu!=null) {
@@ -132,6 +352,8 @@ public final class DieuHanh_BUS {
                 throw new IllegalArgumentException("Nha sĩ chưa có ca làm việc trong khung giờ này. " + goiYTrong(c,id,bs,dau,cuoi));
             if(Sql.one(c,"SELECT maLich FROM LichHen WITH(UPDLOCK,HOLDLOCK) WHERE maBacSi=? AND maLich<>? AND choGio=0 AND trangThai IN ('DA_HEN','DA_DEN') AND batDau<? AND ketThuc>?",bs,Objects.toString(target,""),cuoi,dau)!=null)
                 throw new IllegalArgumentException("Nha sĩ đã có lịch trong khung giờ này. " + goiYTrong(c,id,bs,dau,cuoi));
+            if(Sql.one(c,"SELECT maLich FROM LichHen WITH(UPDLOCK,HOLDLOCK) WHERE maBenhNhan=? AND maLich<>? AND choGio=0 AND trangThai IN ('DA_HEN','DA_DEN') AND batDau<? AND ketThuc>?",bn,Objects.toString(target,""),cuoi,dau)!=null)
+                throw new IllegalArgumentException("Bệnh nhân đã có lịch hẹn khác trùng khung giờ này.");
             if(target==null) Sql.update(c,"INSERT LichHen(maLich,maBenhNhan,maBacSi,batDau,ketThuc,ghiChu,datTruoc,trangThai,phieuChiDinh) VALUES(?,?,?,?,?,?,?,?,?)",
                     BoDem_DAO.layMaMoi(c,"LH",LocalDate.now()),bn,bs,dau,cuoi,note,truoc,status,phieu);
             else if(Sql.update(c,"UPDATE LichHen SET maBenhNhan=?,maBacSi=?,batDau=?,ketThuc=?,ghiChu=?,choGio=0,datTruoc=?,trangThai=? WHERE maLich=? AND maPhieuKham IS NULL AND trangThai IN ('DA_HEN','DA_DEN') AND (phieuChiDinh IS NULL OR maBenhNhan=?)",bn,bs,dau,cuoi,note,truoc,status,target,bn)!=1)

@@ -213,7 +213,7 @@ public class PhieuKham_DAO {
 
     public static boolean coPhieuDangKham(Connection con, String maPhong) throws SQLException {
         try (PreparedStatement p = con.prepareStatement(
-                "SELECT TOP 1 maPhieuKham FROM PhieuKham WHERE maPhong=? AND trangThai='DANG_KHAM'")) {
+                "SELECT TOP 1 maPhieuKham FROM PhieuKham WHERE maPhong=? AND ngayKham=CONVERT(date,GETDATE()) AND trangThai='DANG_KHAM'")) {
             p.setString(1, maPhong);
             try (ResultSet rs = p.executeQuery()) {
                 return rs.next();

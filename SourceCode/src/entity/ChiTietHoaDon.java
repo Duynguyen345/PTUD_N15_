@@ -7,15 +7,30 @@ import util.MaThongBao;
 /** Dòng thu tiền giữ đơn giá lúc lập, độc lập với giá danh mục về sau. */
 public class ChiTietHoaDon extends DongDichVu {
     private HoaDon hoaDon;
+    private String soRang = "";
 
     public ChiTietHoaDon() {
     }
 
     public ChiTietHoaDon(String maHoaDon, String maDichVu, int soLuong, BigDecimal donGia) {
+        this(maHoaDon, maDichVu, "", soLuong, donGia);
+    }
+
+    public ChiTietHoaDon(String maHoaDon, String maDichVu, String soRang, int soLuong, BigDecimal donGia) {
         setMaHoaDon(maHoaDon);
         setMaDichVu(maDichVu);
+        setSoRang(soRang);
         setSoLuong(soLuong);
         setDonGia(donGia);
+    }
+
+    public String getSoRang() {
+        return soRang;
+    }
+
+    public void setSoRang(String soRang) {
+        kiemTraCoTheSua();
+        this.soRang = soRang == null ? "" : soRang.trim();
     }
 
     public HoaDon getHoaDon() {
@@ -56,7 +71,7 @@ public class ChiTietHoaDon extends DongDichVu {
     @Override
     public void setDonGia(BigDecimal donGia) {
         kiemTraCoTheSua();
-        if (donGia == null || donGia.signum() <= 0) {
+        if (donGia == null || donGia.signum() < 0) {
             throw new IllegalArgumentException(MaThongBao.VL06);
         }
         super.setDonGia(donGia);
@@ -106,7 +121,8 @@ public class ChiTietHoaDon extends DongDichVu {
         ChiTietHoaDon other = (ChiTietHoaDon) obj;
         return getMaHoaDon() != null && !getMaHoaDon().isBlank() && getMaDichVu() != null
                 && !getMaDichVu().isBlank() && getMaHoaDon().equals(other.getMaHoaDon())
-                && getMaDichVu().equals(other.getMaDichVu());
+                && getMaDichVu().equals(other.getMaDichVu())
+                && Objects.equals(soRang, other.soRang);
     }
 
     @Override
