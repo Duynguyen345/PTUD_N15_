@@ -13,25 +13,23 @@
 <?import javafx.geometry.Insets?>
 <StackPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="gui.GD_DangNhap_Controller" styleClass="login-root"
-      prefWidth="1000" prefHeight="620">
+      prefWidth="1120" prefHeight="680">
     <children>
       <HBox>
         <children>
-        <!-- Panel trai: anh thuong hieu trong CSS -->
-        <VBox styleClass="login-left" prefWidth="440" HBox.hgrow="ALWAYS"/>
-        <!-- Form dang nhap theo Figma -->
+        <VBox styleClass="login-left" prefWidth="480" HBox.hgrow="ALWAYS"/>
         <VBox styleClass="login-card" HBox.hgrow="ALWAYS">
             <children>
                 <Label text="Chào mừng bạn trở lại" styleClass="login-title"/>
-                <Label text="Đăng nhập để tiếp tục sử dụng hệ thống" styleClass="login-sub"/>
-                <Region prefHeight="10"/>
-                <HBox styleClass="input-group" maxWidth="360">
+                <Label text="Đăng nhập để tiếp tục sử dụng hệ thống phòng khám" styleClass="login-sub"/>
+                <Region prefHeight="8"/>
+                <HBox styleClass="input-group" maxWidth="380">
                     <ImageView fitWidth="18" fitHeight="18" preserveRatio="true">
                         <image><Image url="@../pic/icon_user.png"/></image>
                     </ImageView>
                     <TextField fx:id="txt_taiKhoan" promptText="Nhập tên đăng nhập" HBox.hgrow="ALWAYS"/>
                 </HBox>
-                <HBox styleClass="input-group" maxWidth="360">
+                <HBox styleClass="input-group" maxWidth="380">
                     <ImageView fitWidth="18" fitHeight="18" preserveRatio="true">
                         <image><Image url="@../pic/icon_lock.png"/></image>
                     </ImageView>
@@ -45,19 +43,19 @@
                         </graphic>
                     </Button>
                 </HBox>
-                <HBox maxWidth="360" alignment="CENTER_RIGHT">
+                <HBox maxWidth="380" alignment="CENTER_RIGHT">
                     <Label text="Quên mật khẩu?" styleClass="link-quenmk" onMouseClicked="#quenMatKhau"/>
                 </HBox>
-                <Region prefHeight="6"/>
-                <Button fx:id="btn_dangNhap" text="Đăng nhập" onAction="#dangNhap" maxWidth="360" prefHeight="42" defaultButton="true" styleClass="btn-primary"/>
-                <Label fx:id="lb_thongBao" style="-fx-text-fill: #C0392B;" wrapText="true" maxWidth="360"/>
+                <Region prefHeight="4"/>
+                <Button fx:id="btn_dangNhap" text="Đăng nhập" onAction="#dangNhap" maxWidth="380" prefHeight="44" defaultButton="true" styleClass="btn-primary"/>
+                <Label fx:id="lb_thongBao" style="-fx-text-fill: #C0392B; -fx-font-weight: bold;" wrapText="true" maxWidth="380"/>
             </children>
         </VBox>
         </children>
       </HBox>
       <Button onAction="#dongUngDung" styleClass="app-close-btn" accessibleText="Đóng ứng dụng" StackPane.alignment="TOP_RIGHT">
           <graphic><SVGPath content="M 12 2 L 12 11 M 5.1 5.1 A 10 10 0 1 0 18.9 5.1" styleClass="power-icon"/></graphic>
-          <StackPane.margin><Insets top="12" right="12"/></StackPane.margin>
+          <StackPane.margin><Insets top="14" right="14"/></StackPane.margin>
       </Button>
     </children>
 </StackPane>

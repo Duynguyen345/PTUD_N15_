@@ -42,9 +42,12 @@ public class GD_LichSuKham_Controller {
         BacSiDialog.cot(table_lichSu, "Mã bệnh nhân", PhieuKham::getMaBenhNhan, 150);
         BacSiDialog.cot(table_lichSu, "Bác sĩ", PhieuKham::getTenBacSi, 180);
         table_lichSu.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table_lichSu.setPlaceholder(new Label("Không có lượt đã hoàn tất theo tiêu chí đang chọn."));
+        table_lichSu.setPlaceholder(new Label("Nhập tên/mã bệnh nhân hoặc chọn khoảng ngày rồi bấm Tìm kiếm để tra cứu."));
         table_lichSu.getSelectionModel().selectedItemProperty().addListener((o, a, b) -> hienChiTiet(b));
-        loc();
+        lb_ketQua.setText("Nhập từ khóa hoặc chọn khoảng ngày để tra cứu lịch sử khám.");
+        pn_phanTrang.setVisible(false);
+        pn_phanTrang.setManaged(false);
+        hienChiTiet(null);
     }
 
     @FXML
@@ -55,6 +58,19 @@ public class GD_LichSuKham_Controller {
             dp_denNgay.commitValue();
             String tu = txt_tim.getText().trim();
             LocalDate batDau = dp_tuNgay.getValue(), ketThuc = dp_denNgay.getValue();
+            if (tu.isBlank() && batDau == null && ketThuc == null) {
+                tuKhoaDaLoc = "";
+                tuDaLoc = null;
+                denDaLoc = null;
+                trang = 0;
+                conTrangSau = false;
+                table_lichSu.getItems().clear();
+                hienChiTiet(null);
+                lb_ketQua.setText("Nhập từ khóa hoặc chọn khoảng ngày để tra cứu lịch sử khám.");
+                pn_phanTrang.setVisible(false);
+                pn_phanTrang.setManaged(false);
+                return;
+            }
             List<PhieuKham> ds = KhamBenh_BUS.traCuuLichSu(App.session, tu, batDau, ketThuc, 0);
             tuKhoaDaLoc = tu;
             tuDaLoc = batDau;

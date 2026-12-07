@@ -21,21 +21,29 @@ public final class NhanVienView extends VBox {
     final TableView<NhanSu> table=new TableView<>();
     final TextField tim=field("Tìm theo tên, SĐT hoặc mã nhân viên");
     final CheckBox xemNghi=new CheckBox("Xem cả nhân viên ngừng làm việc");
+    final ComboBox<String> locVaiTro=choice("Tất cả vai trò","Bác sĩ","Lễ tân","Quản lý");
+    final ComboBox<String> locTaiKhoan=choice("Tất cả tài khoản","Hoạt động","Tài khoản khóa","Chưa cấp");
     final Label total=new Label();
     final ComboBox<Integer> size=new ComboBox<>();
     final Button prev=LeTanUI.button("‹",()->page(-1)),next=LeTanUI.button("›",()->page(1));
+    private final javafx.animation.PauseTransition choGo=new javafx.animation.PauseTransition(javafx.util.Duration.millis(180));
     List<NhanSu> rows=List.of();int page;
     public NhanVienView() {
         super(16);setPadding(new Insets(20));getStyleClass().addAll("reception-screen","staff-screen");setMinWidth(0);
         tim.setId("staff-search");tim.setPrefWidth(310);
-        Button search=LeTanUI.button("Tìm kiếm",()->load(null));search.setId("staff-search-button");
+        Button search=LeTanUI.button("Tìm kiếm",()->load(null));search.setId("staff-search-button");search.getStyleClass().add("btn-primary");
+        choGo.setOnFinished(e->run(()->load(null)));
+        tim.textProperty().addListener((o,cu,moi)->{choGo.stop();choGo.playFromStart();});
+        tim.sceneProperty().addListener((o,cu,moi)->{if(moi==null)choGo.stop();});
         tim.setOnAction(e->run(()->load(null)));
         var grow=new Region();HBox.setHgrow(grow,Priority.ALWAYS);
-        var add=LeTanUI.button("+ Thêm",()->employee(null));add.setId("staff-add");
+        var add=LeTanUI.button("+ Thêm",()->employee(null));add.setId("staff-add");add.getStyleClass().add("btn-primary");
         var title=new HBox(10,LeTanUI.label("Nhân sự","reception-title"),grow,add);
-        var toolbar=new FlowPane(10,10,tim,search,xemNghi,LeTanUI.button("Làm mới",()->{tim.clear();load(null);}));
+        var toolbar=new FlowPane(10,10,tim,locVaiTro,locTaiKhoan,search,xemNghi,LeTanUI.button("Làm mới",()->{tim.clear();locVaiTro.setValue("Tất cả vai trò");locTaiKhoan.setValue("Tất cả tài khoản");xemNghi.setSelected(false);load(null);}));
+        locVaiTro.setOnAction(e->run(()->load(null)));
+        locTaiKhoan.setOnAction(e->run(()->load(null)));
         xemNghi.setOnAction(e->run(()->load(null)));
-        LeTanUI.table(table,"Không tìm thấy nhân viên phù hợp.");table.setId("staff-table");table.setTableMenuButtonVisible(true);
+        LeTanUI.table(table,"Nhập từ khóa hoặc chọn tiêu chí lọc để tra cứu nhân viên.");table.setId("staff-table");table.setTableMenuButtonVisible(true);
         column("#",42,n->Integer.toString(rows.indexOf(n)+1));
         column("Mã NV",100,n->n.nhanVien().getMaNhanVien());
         var name=column("Họ tên",210,n->n.nhanVien().getHoTen());
@@ -53,7 +61,22 @@ public final class NhanVienView extends VBox {
         column("GT",58,n->n.nhanVien().getGioiTinh()==null?"—":n.nhanVien().getGioiTinh()?"Nam":"Nữ");
         column("Tuổi",50,n->n.nhanVien().getNgaySinh()==null?"—":Integer.toString(Period.between(n.nhanVien().getNgaySinh(),LocalDate.now()).getYears()));
         column("Số điện thoại",115,n->n.nhanVien().getSoDienThoai());
-        column("Vai trò",95,n->n.nhanVien().getChucVu().toString());
+        var roleCol=column("Vai trò",115,n->n.nhanVien().getChucVu().toString());
+        roleCol.setCellFactory(c->new TableCell<>(){
+            protected void updateItem(String text,boolean empty){
+                super.updateItem(text,empty);setText(null);
+                if(empty||text==null){setGraphic(null);return;}
+                var l=new Label(text);
+                String cls=switch(text){
+                    case "Bác sĩ"->"role-pill-bacsi";
+                    case "Lễ tân"->"role-pill-letan";
+                    case "Quản lý"->"role-pill-quanly";
+                    default->"staff-inactive";
+                };
+                l.getStyleClass().addAll("status-pill",cls);
+                setGraphic(l);
+            }
+        });
         column("Tên đăng nhập",140,n->n.tenDangNhap().isEmpty()?"Chưa cấp":n.tenDangNhap());
         var status=column("Trạng thái",130,n->!n.nhanVien().isConLamViec()?"Ngừng làm việc":n.trangThai()==null?"Chưa có tài khoản":n.trangThai()==TrangThaiTaiKhoan.HOAT_DONG?"Hoạt động":"Tài khoản khóa");
         status.setCellFactory(c->new TableCell<>(){
@@ -91,7 +114,16 @@ public final class NhanVienView extends VBox {
         c.setCellValueFactory(v->new ReadOnlyStringWrapper(value.apply(v.getValue())));table.getColumns().add(c);return c;
     }
     void load(String select) {
-        rows=NhanVien_BUS.danhSach(App.session,tim.getText(),xemNghi.isSelected());page=0;
+        choGo.stop();
+        ChucVu vaiTro=switch(Objects.toString(locVaiTro.getValue(),"")){
+            case "Bác sĩ"->ChucVu.BAC_SI;case "Lễ tân"->ChucVu.LE_TAN;case "Quản lý"->ChucVu.QUAN_LY;default->null;
+        };
+        String tk=switch(Objects.toString(locTaiKhoan.getValue(),"")){
+            case "Hoạt động"->"HOAT_DONG";case "Tài khoản khóa"->"BI_KHOA";case "Chưa cấp"->"CHUA_CAP";default->null;
+        };
+        table.setPlaceholder(new Label("Không tìm thấy nhân viên phù hợp."));
+        String tu=tim.getText().isBlank()&&select!=null&&!select.isBlank()?select:tim.getText();
+        rows=NhanVien_BUS.danhSach(App.session,tu,xemNghi.isSelected(),vaiTro,tk);page=0;
         if(select!=null)for(int i=0;i<rows.size();i++)if(rows.get(i).nhanVien().getMaNhanVien().equals(select))page=i/size.getValue();
         render();
         if(select!=null)table.getItems().stream().filter(n->n.nhanVien().getMaNhanVien().equals(select)).findFirst().ifPresent(n->{table.getSelectionModel().select(n);table.scrollTo(n);});

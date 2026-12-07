@@ -10,7 +10,7 @@
  <center><BorderPane fx:id="pn_noiDung">
   <left><VBox fx:id="pn_danhSach" spacing="12" prefWidth="310" minWidth="280" styleClass="doctor-queue">
    <Label text="DANH SÁCH KHÁM" styleClass="doctor-section"/>
-   <HBox spacing="6"><DatePicker fx:id="dp_ngay" maxWidth="Infinity" HBox.hgrow="ALWAYS"/><Button text="Tải lại" onAction="#taiLai"/></HBox>
+   <HBox spacing="6"><DatePicker fx:id="dp_ngay" maxWidth="Infinity" HBox.hgrow="ALWAYS"/><Button text="Tải lại" onAction="#taiLai" minWidth="-Infinity"/></HBox>
    <Label fx:id="lb_hangCho" wrapText="true" styleClass="doctor-help"/>
    <TableView fx:id="table_danhSach" VBox.vgrow="ALWAYS"/>
    <Button fx:id="btn_batDau" text="Mời bệnh nhân vào khám" onAction="#batDauKham" styleClass="doctor-primary" maxWidth="Infinity"/>

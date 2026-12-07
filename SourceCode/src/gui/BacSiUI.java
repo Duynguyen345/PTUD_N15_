@@ -39,7 +39,10 @@ final class BacSiUI {
         var d=new Dialog<T>();if(owner!=null)d.initOwner(owner);d.setTitle(title);d.setResizable(true);
         d.getDialogPane().getStylesheets().add(App.class.getResource("/gui/ungdung.css").toExternalForm());
         d.getDialogPane().getStyleClass().add("doctor-dialog");
-        var scroll=new ScrollPane(content);scroll.setFitToWidth(true);scroll.setPrefViewportWidth(width);scroll.setMaxHeight(650);
+        var bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        var scroll=new ScrollPane(content);scroll.setFitToWidth(true);
+        scroll.setPrefViewportWidth(Math.min(Math.max(width, 620), bounds.getWidth() * 0.86));
+        scroll.setMaxHeight(Math.min(640, bounds.getHeight() * 0.72));
         var body=new VBox(16,label(title,"doctor-dialog-title"),scroll);body.setPadding(new Insets(16));
         d.getDialogPane().setContent(body);
         var ok=new ButtonType(submit,ButtonBar.ButtonData.OK_DONE);var cancel=new ButtonType("Hủy bỏ",ButtonBar.ButtonData.CANCEL_CLOSE);

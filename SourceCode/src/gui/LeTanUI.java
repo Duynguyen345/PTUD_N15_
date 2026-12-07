@@ -35,27 +35,36 @@ final class LeTanUI {
             protected void updateItem(String value,boolean empty) {
                 super.updateItem(value,empty);
                 setText(empty||value==null?null:util.FormatUtil.tien(new BigDecimal(value)));
-                setStyle("-fx-alignment: center-right;"+(debt?"-fx-text-fill: #b91c1c;":""));
+                setStyle("-fx-alignment: center-left; -fx-padding: 0 12 0 6;"+(debt?"-fx-text-fill: #b91c1c; -fx-font-weight: bold;":""));
             }
         });
     }
     static void form(Window owner,String title,String submit,Runnable save,Object... fields) {
-        form(owner,title,submit,690,Math.min(500,fields.length/2*88),save,fields);
+        form(owner,title,submit,720,Math.min(560,Math.max(260,fields.length/2*82)),save,fields);
     }
     static void form(Window owner,String title,String submit,int width,int height,Runnable save,Object... fields) {
         var dlg=new Dialog<Void>();if(owner!=null)dlg.initOwner(owner);dlg.setTitle(title);dlg.setResizable(true);
         var pane=dlg.getDialogPane();pane.getStylesheets().add(App.class.getResource("/gui/ungdung.css").toExternalForm());
         pane.getStyleClass().add("reception-dialog");
-        var grid=new GridPane();grid.setHgap(18);grid.setVgap(14);grid.setPadding(new Insets(4));
-        var left=new ColumnConstraints(150);var right=new ColumnConstraints();right.setHgrow(Priority.ALWAYS);
+        var bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double w = Math.min(Math.max(width, 620), bounds.getWidth() * 0.85);
+        double h = Math.min(Math.max(height, 260), bounds.getHeight() * 0.72);
+        var grid=new GridPane();grid.setHgap(18);grid.setVgap(14);grid.setPadding(new Insets(6));
+        var left=new ColumnConstraints(155);var right=new ColumnConstraints();right.setHgrow(Priority.ALWAYS);
         grid.getColumnConstraints().addAll(left,right);
-        for(int i=0;i<fields.length;i+=2) {grid.add(label((String)fields[i],"reception-muted"),0,i/2);grid.add((Node)fields[i+1],1,i/2);}
+        for(int i=0;i<fields.length;i+=2) {
+            Node fieldNode = (Node)fields[i+1];
+            if (fieldNode instanceof Control ctrl && !(fieldNode instanceof CheckBox)) ctrl.setMaxWidth(Double.MAX_VALUE);
+            GridPane.setHgrow(fieldNode, Priority.ALWAYS);
+            grid.add(label((String)fields[i],"reception-muted"),0,i/2);
+            grid.add(fieldNode,1,i/2);
+        }
         var error=label("","reception-error");error.setManaged(false);error.setVisible(false);error.setId("reception-form-error");
-        var scroll=new ScrollPane(grid);scroll.setFitToWidth(true);scroll.setPrefViewportWidth(width);scroll.setPrefViewportHeight(height);scroll.setMaxHeight(500);
+        var scroll=new ScrollPane(grid);scroll.setFitToWidth(true);scroll.setPrefViewportWidth(w);scroll.setPrefViewportHeight(h);scroll.setMaxHeight(bounds.getHeight() * 0.72);
         pane.setContent(new VBox(14,label(title,"reception-title"),scroll,error));
         var ok=new ButtonType(submit,ButtonBar.ButtonData.OK_DONE);
         pane.getButtonTypes().addAll(ok,new ButtonType("Quay lại",ButtonBar.ButtonData.CANCEL_CLOSE));
-        pane.lookupButton(ok).getStyleClass().add("reception-outline");
+        pane.lookupButton(ok).getStyleClass().add("btn-primary");
         pane.lookupButton(ok).addEventFilter(javafx.event.ActionEvent.ACTION,e->{
             try {save.run();}catch(RuntimeException ex){e.consume();error.setText(ex.getMessage());error.setManaged(true);error.setVisible(true);}
         });

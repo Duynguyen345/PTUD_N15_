@@ -22,6 +22,7 @@ public final class ChotCaView extends BorderPane {
     private final Label handover=new Label();
     private final Button receive=LeTanUI.button("Nhận ca",this::nhan);
     private final Button close=LeTanUI.button("Đối chiếu và chốt ca",this::chot);
+    private final Button forceClose=LeTanUI.button("Chốt ca thay (Quản lý)",this::chotThay);
     private List<String> active;
     private final Button export=LeTanUI.button("Xuất bảng kê Excel",()->xuat(active,current.table.getItems()));
     private BigDecimal total=BigDecimal.ZERO;
@@ -32,8 +33,14 @@ public final class ChotCaView extends BorderPane {
         getStyleClass().add("reception-screen");setPadding(new Insets(18));
         var title=LeTanUI.label("Nhận ca và bàn giao quầy","reception-title");
         trangThai.getStyleClass().add("reception-section");trangThai.setWrapText(true);huongDan.getStyleClass().add("reception-muted");huongDan.setWrapText(true);
-        var actions=new FlowPane(8,8,receive,close,LeTanUI.button("Làm mới",this::load));
+        receive.getStyleClass().add("btn-primary");
+        close.getStyleClass().add("btn-primary");
+        forceClose.getStyleClass().add("btn-primary");
+        export.getStyleClass().add("btn-primary");
+        var actions=new FlowPane(8,8,receive,close,forceClose,LeTanUI.button("Làm mới",this::load));
+        boolean isMgr = App.session.getChucVu()==ChucVu.QUAN_LY;
         if(App.session.getChucVu()!=ChucVu.LE_TAN){receive.setVisible(false);receive.setManaged(false);close.setVisible(false);close.setManaged(false);}
+        if(!isMgr){forceClose.setVisible(false);forceClose.setManaged(false);}
         var header=new VBox(10,title,LeTanUI.label(App.session.getHoTen()+" · "+App.session.getMaNhanVien(),"reception-muted"),trangThai,huongDan,actions);
         header.setPadding(new Insets(0,0,16,0));setTop(header);
         var cards=new HBox(10,LeTanUI.card("Tiền mặt",amounts[0]),LeTanUI.card("Chuyển khoản",amounts[1]),LeTanUI.card("Tổng thực thu",amounts[2]));
@@ -56,6 +63,7 @@ public final class ChotCaView extends BorderPane {
         export.setDisable(active==null);
         var open=SoThu_BUS.quayDangMo(App.session).rows();
         boolean mine=active!=null&&active.get(1).equals(App.session.getMaNhanVien());close.setDisable(!mine);
+        forceClose.setDisable(active==null);
         boolean reception=App.session.getChucVu()==ChucVu.LE_TAN;
         var schedules=reception?SoThu_BUS.lichNhanCa(App.session).rows():List.<List<String>>of();
         receive.setDisable(!reception||!open.isEmpty()||schedules.isEmpty());
@@ -122,6 +130,26 @@ public final class ChotCaView extends BorderPane {
         },"Số tiền theo bảng kê",totals,"Đối chiếu",new VBox(12,cash,bank),"Người nhận bàn giao",receiver,
                 "Sau khi chốt",LeTanUI.label("Ca khóa nhận thêm tiền. Các lần thu và người bàn giao được giữ trong lịch sử; người nhận cần tự nhận ca của mình.","reception-muted"));
     }
+    private void chotThay() {
+        load();
+        if (active == null) throw new IllegalStateException("Không có ca nào đang mở để chốt thay.");
+        final String id = active.get(0);
+        TextField lyDo = field("VD: Lễ tân ca trước quên chốt bàn giao");
+        lyDo.setMaxWidth(Double.MAX_VALUE);
+        var totals = new VBox(6,
+                new Label("Nhân viên giữ ca: " + active.get(9) + " (" + active.get(1) + ")"),
+                new Label("Tiền mặt: " + amounts[0].getText() + "   |   Chuyển khoản: " + amounts[1].getText()),
+                LeTanUI.label("Tổng thực thu: " + amounts[2].getText(), "reception-section"));
+        LeTanUI.form(getScene() == null ? null : getScene().getWindow(),
+                "Quản lý chốt ca thay · " + id, "Xác nhận chốt ca thay", 620, 360, () -> {
+                    SoThu_BUS.chotCaThay(App.session, id, lyDo.getText());
+                    load();
+                },
+                "Thông tin ca đang mở", totals,
+                "Lý do chốt thay *", lyDo,
+                "Lưu ý", LeTanUI.label("Ca sẽ được đóng ngay để lễ tân ca tiếp theo nhận quầy; thao tác ghi vào Nhật ký nghiệp vụ.", "reception-muted"));
+    }
+
     private void xuat(List<String> ca,List<List<String>> details) {
         if(ca==null)throw new IllegalArgumentException("Chưa có ca để xuất.");
         var fc=new javafx.stage.FileChooser();fc.setTitle("Xuất bảng kê ca");fc.setInitialFileName("bang_ke_"+ca.get(0)+".xlsx");

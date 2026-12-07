@@ -30,13 +30,45 @@ public class GD_KhamBenh_Controller {
     private boolean dangNap,daSua;
     private int trangLichSu,trangDonThuoc;
     private Window owner(){return pn_chiTiet.getScene().getWindow();}
-    private boolean duocSua(){return phieu!=null&&phieu.getTrangThai()==TrangThaiPhieuKham.DANG_KHAM;}
+    private boolean duocSua(){return phieu!=null&&phieu.getTrangThai()==TrangThaiPhieuKham.DANG_KHAM&&LocalDate.now().equals(phieu.getNgayKham());}
     private void dirty(){if(!dangNap&&duocSua()){daSua=true;lb_daLuu.setText("Có thay đổi chưa lưu");}}
     public boolean choPhepRoi(){return !daSua||AlertUtil.xacNhan("Các thay đổi chưa được lưu. Rời phiếu khám này?");}
     @FXML private void initialize(){
-        BacSiUI.table(table_danhSach,"Chưa có phiếu. Kiểm tra lịch trực và phiếu tiếp nhận của lễ tân.");table_danhSach.setFixedCellSize(96);
-        BacSiDialog.cot(table_danhSach,"STT",p->Integer.toString(p.getSoThuTu()),45);
-        BacSiDialog.cot(table_danhSach,"Bệnh nhân / mã phiếu",p->p.getTenBenhNhan()+"\n"+p.getMaBenhNhan()+"\n"+p.getMaPhieuKham(),210);
+        BacSiUI.table(table_danhSach,"Chưa có phiếu. Kiểm tra lịch trực và phiếu tiếp nhận của lễ tân.");table_danhSach.setFixedCellSize(102);
+        BacSiDialog.cot(table_danhSach,"STT",p->Integer.toString(p.getSoThuTu()),46);
+        TableColumn<PhieuKham, PhieuKham> colBn = new TableColumn<>("Bệnh nhân / Trạng thái");
+        colBn.setPrefWidth(225);
+        colBn.setCellValueFactory(v -> new javafx.beans.property.ReadOnlyObjectWrapper<>(v.getValue()));
+        colBn.setCellFactory(c -> new TableCell<>() {
+            @Override protected void updateItem(PhieuKham p, boolean empty) {
+                super.updateItem(p, empty);
+                setText(null);
+                if (empty || p == null) { setGraphic(null); return; }
+                boolean quaKhu = p.getNgayKham() != null && p.getNgayKham().isBefore(LocalDate.now());
+                Label ten = new Label(p.getTenBenhNhan());
+                ten.setStyle("-fx-font-weight: bold; -fx-font-size: 13.5px; -fx-text-fill: #0F172A;");
+                Label ma = new Label(p.getMaBenhNhan() + " · " + p.getMaPhieuKham());
+                ma.setStyle("-fx-font-size: 11.5px; -fx-text-fill: #64748B;");
+                String stText;
+                String stClass;
+                if (quaKhu) {
+                    stText = "Quá hạn (chỉ xem)";
+                    stClass = "badge-qua-han";
+                } else if (p.getTrangThai() == TrangThaiPhieuKham.DANG_KHAM) {
+                    stText = "Đang khám";
+                    stClass = "badge-dang";
+                } else {
+                    stText = "Chờ khám";
+                    stClass = "badge-cho";
+                }
+                Label badge = new Label(stText);
+                badge.getStyleClass().addAll("status-pill", stClass);
+                VBox box = new VBox(3, ten, ma, badge);
+                box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                setGraphic(box);
+            }
+        });
+        table_danhSach.getColumns().add(colBn);
         table_danhSach.getSelectionModel().selectedItemProperty().addListener((o,old,p)->{
             if(dangNap||p==null)return;if(!choPhepRoi()){dangNap=true;table_danhSach.getSelectionModel().select(old);dangNap=false;return;}thucHien(()->napPhieu(p.getMaPhieuKham()));
         });
@@ -70,21 +102,36 @@ public class GD_KhamBenh_Controller {
         }finally{dangNap=false;}
     });}
     @FXML private void caDangMo(){if(!choPhepRoi())return;thucHien(()->{
-        var rows=Sql.read("SELECT TOP 1 maPhieuKham,ngayKham FROM PhieuKham WHERE maNhanVien=? AND trangThai='DANG_KHAM' ORDER BY ngayKham,thoiDiemTiepNhan",App.session.getMaNhanVien()).rows();
-        if(rows.isEmpty())throw new IllegalArgumentException("Bạn không có ca đang khám.");dp_ngay.setValue(LocalDate.parse(rows.getFirst().get(1)));taiLai();
+        var rows=Sql.read("SELECT TOP 1 maPhieuKham,ngayKham FROM PhieuKham WHERE maNhanVien=? AND ngayKham=? AND trangThai='DANG_KHAM' ORDER BY thoiDiemTiepNhan",App.session.getMaNhanVien(),LocalDate.now()).rows();
+        if(rows.isEmpty())throw new IllegalArgumentException("Bạn không có ca đang khám trong hôm nay.");dp_ngay.setValue(LocalDate.parse(rows.getFirst().get(1)));taiLai();
         table_danhSach.getItems().stream().filter(p->p.getMaPhieuKham().equals(rows.getFirst().getFirst())).findFirst().ifPresent(table_danhSach.getSelectionModel()::select);
     });}
     private void napPhieu(String id){dangNap=true;try{
         phieu=KhamBenh_BUS.layPhieuCuaToi(App.session,id);var bn=KhamBenh_BUS.layBenhNhan(App.session,phieu.getMaBenhNhan());
         lb_bn.setText(bn.getHoTen()+"   ·   "+bn.getMaBenhNhan());lb_thongTin.setText("Phiếu "+id+"   ·   "+FormatUtil.ngay(phieu.getNgayKham())+"   ·   "+phieu.getTenPhong()+"   ·   Bác sĩ "+phieu.getTenBacSi());
-        lb_trangThai.setText(phieu.getTrangThai().toString());lb_diUng.setText("Dị ứng: "+Objects.toString(phieu.getDiUngTaiLanKham(),Objects.toString(bn.getTienSuDiUng(),"Chưa khai thác")));
+        boolean quaKhu = phieu.getNgayKham() != null && phieu.getNgayKham().isBefore(LocalDate.now());
+        lb_trangThai.getStyleClass().removeAll("badge-cho", "badge-dang", "badge-hoan", "badge-qua-han");
+        if (quaKhu && phieu.getTrangThai() != TrangThaiPhieuKham.HOAN_TAT && phieu.getTrangThai() != TrangThaiPhieuKham.DA_THU_DU) {
+            lb_trangThai.setText("Quá hạn · Chỉ xem");
+            lb_trangThai.getStyleClass().add("badge-qua-han");
+        } else {
+            lb_trangThai.setText(phieu.getTrangThai().toString());
+            lb_trangThai.getStyleClass().add(switch (phieu.getTrangThai()) {
+                case DANG_KHAM -> "badge-dang";
+                case CHO_KHAM -> "badge-cho";
+                default -> "badge-hoan";
+            });
+        }
+        lb_diUng.setText("Dị ứng: "+Objects.toString(phieu.getDiUngTaiLanKham(),Objects.toString(bn.getTienSuDiUng(),"Chưa khai thác")));
         dsGhiNhan.clear();dsGhiNhan.addAll(KhamBenh_BUS.layGhiNhan(App.session,id));dsChiDinh.setAll(KhamBenh_BUS.layChiDinhCuaToi(App.session,id));
         for(var d:dsChiDinh)d.setDsGhiNhan(d.getDsGhiNhan().stream().map(ref->dsGhiNhan.stream().filter(g->Objects.equals(g.getMaGhiNhan(),ref.getMaGhiNhan())).findFirst().orElse(ref)).toList());
         dsThuoc.clear();dsThuoc.addAll(KhamBenh_BUS.layThuocCapCuaToi(App.session,id));ta_chanDoan.setText(Objects.toString(phieu.getChanDoan(),""));ta_danDo.setText(Objects.toString(phieu.getDanDo(),""));
         dieuTri.nap(phieu);pn_chiTiet.setDisable(false);ta_chanDoan.setEditable(duocSua());ta_danDo.setEditable(duocSua());
         for(var b:List.of(btn_luu,btn_hoanTat,btn_donThuoc,btn_thongTin,btn_lichHen))b.setDisable(!duocSua());
-        btn_batDau.setDisable(phieu.getTrangThai()!=TrangThaiPhieuKham.CHO_KHAM||!phieu.getNgayKham().equals(LocalDate.now()));
-        trangLichSu=0;trangDonThuoc=0;taiLichSu();taiDonThuoc();daSua=false;lb_daLuu.setText(duocSua()?"Đang khám · Có thể chỉnh sửa":"Chờ nhận khám · Chỉ xem");
+        btn_batDau.setDisable(quaKhu||phieu.getTrangThai()!=TrangThaiPhieuKham.CHO_KHAM||!LocalDate.now().equals(phieu.getNgayKham()));
+        trangLichSu=0;trangDonThuoc=0;taiLichSu();taiDonThuoc();daSua=false;
+        lb_daLuu.setText(quaKhu?"Phiếu ngày quá khứ ("+FormatUtil.ngay(phieu.getNgayKham())+") · Chỉ xem, không được khám":
+                duocSua()?"Đang khám · Có thể chỉnh sửa":"Chờ nhận khám · Bấm Mời bệnh nhân vào khám để bắt đầu");
     }finally{dangNap=false;}}
     @FXML private void batDauKham(){var p=table_danhSach.getSelectionModel().getSelectedItem();if(p==null||!choPhepRoi())return;thucHien(()->{HangCho_BUS.tiepNhanVaoKham(App.session,p.getMaPhieuKham());p.setTrangThai(TrangThaiPhieuKham.DANG_KHAM);napPhieu(p.getMaPhieuKham());table_danhSach.refresh();pn_noiDung.setLeft(null);});}
     private void syncInput(){
@@ -97,14 +144,55 @@ public class GD_KhamBenh_Controller {
     @FXML private void hoanTat(){thucHien(()->luuPhieu(true));}
     private boolean luuPhieu(boolean finish){
         if(!duocSua())return false;syncInput();BigDecimal total=null;
-        if(finish){var lines=SoThu_BUS.tachDong(dsChiDinh);total=SoThu_BUS.tongChuyen(App.session,phieu,lines,Map.of());
-            var ok=new ButtonType("Lưu và chuyển quầy",ButtonBar.ButtonData.OK_DONE);var back=new ButtonType("Tiếp tục khám",ButtonBar.ButtonData.CANCEL_CLOSE);
-            var alert=new Alert(Alert.AlertType.CONFIRMATION,phieu.getTenBenhNhan()+" · "+phieu.getMaBenhNhan()+"\nPhiếu "+phieu.getMaPhieuKham()+"\n"+lines.size()+" dòng thủ thuật hoàn thành\nKhoản chuyển thu: "+FormatUtil.tien(total)+"\n\nSau khi chuyển, kết quả lượt khám sẽ được khóa. Kế hoạch chưa thực hiện được giữ cho lần sau.",back,ok);
-            alert.initOwner(owner());alert.setHeaderText("Gửi kết quả khám sang quầy thanh toán");if(alert.showAndWait().orElse(back)!=ok)return false;
+        if(finish){
+            var allDoneOrActive=SoThu_BUS.tachDong(dsChiDinh);
+            var lines=SoThu_BUS.tachDongChuaLapHoaDon(App.session,phieu,dsChiDinh);
+            total=SoThu_BUS.tongChuyen(App.session,phieu,lines,Map.of());
+            long soCho=dsChiDinh.stream().flatMap(d->d.getChiTietRang().values().stream())
+                    .filter(r->r.getTrangThai()==DieuTriRang.TrangThai.CHO).count();
+            long daLapTruoc=allDoneOrActive.size()-lines.size();
+            var back=new ButtonType("Tiếp tục khám",ButtonBar.ButtonData.CANCEL_CLOSE);
+            if(lines.isEmpty()){
+                if(daLapTruoc>0){
+                    var ok=new ButtonType("Hoàn tất lượt tái khám",ButtonBar.ButtonData.OK_DONE);
+                    String msg=phieu.getTenBenhNhan()+" · "+phieu.getMaBenhNhan()+"\nPhiếu "+phieu.getMaPhieuKham()+"\n\n"
+                            +daLapTruoc+" liệu trình trong lượt này đã được phát hành hóa đơn ở buổi đầu.\n"
+                            +"Lượt tái khám này KHÔNG lập hóa đơn trùng (0 đ). Nếu còn công nợ, lễ tân thu tiếp trực tiếp ở tab Còn nợ.";
+                    var alert=new Alert(Alert.AlertType.CONFIRMATION,msg,back,ok);
+                    alert.initOwner(owner());alert.setHeaderText("Hoàn tất buổi tái khám theo liệu trình");
+                    if(alert.showAndWait().orElse(back)!=ok)return false;
+                } else {
+                    var ok=new ButtonType("Vẫn hoàn tất (không tạo hóa đơn)",ButtonBar.ButtonData.OK_DONE);
+                    String msg=phieu.getTenBenhNhan()+" · "+phieu.getMaBenhNhan()+"\nPhiếu "+phieu.getMaPhieuKham()+"\n\n"
+                            +(soCho>0?"Hiện còn "+soCho+" thủ thuật đang ở trạng thái Chờ thực hiện (chưa làm buổi này).\n"
+                                    +"Nếu hoàn tất ngay, lượt khám sẽ KHÔNG tạo hóa đơn (0 đ) và KHÔNG chuyển sang quầy Lễ tân.\n\n"
+                                    +"Bấm \"Tiếp tục khám\" và đổi cột Tình trạng sang Hoàn thành (thu đủ 100%) hoặc Đang điều trị (mở hóa đơn liệu trình cho phép đặt cọc / trả theo đợt)."
+                                    :"Chưa có thủ thuật hoàn thành hoặc liệu trình đang điều trị nào (0 đ). Lượt khám sẽ kết thúc mà không tạo hóa đơn chuyển quầy Lễ tân.");
+                    var alert=new Alert(Alert.AlertType.WARNING,msg,back,ok);
+                    alert.initOwner(owner());alert.setHeaderText("Cảnh báo: Chưa có thủ thuật tính tiền (0 đ)");
+                    if(alert.showAndWait().orElse(back)!=ok)return false;
+                }
+            } else {
+                long soDang=lines.stream().filter(SoThu_BUS.Dong::dangDieuTri).count();
+                long soXong=lines.size()-soDang;
+                StringBuilder summary=new StringBuilder();
+                if(soXong>0) summary.append("- ").append(soXong).append(" thủ thuật đã Hoàn thành (thu đủ 100%)\n");
+                if(soDang>0) summary.append("- ").append(soDang).append(" liệu trình Đang điều trị (cho phép đặt cọc / thu theo đợt tại Lễ tân)\n");
+                if(daLapTruoc>0) summary.append("- ").append(daLapTruoc).append(" liệu trình đã lập hóa đơn ở buổi trước (không tính trùng)\n");
+                var ok=new ButtonType("Lưu và chuyển quầy",ButtonBar.ButtonData.OK_DONE);
+                var alert=new Alert(Alert.AlertType.CONFIRMATION,phieu.getTenBenhNhan()+" · "+phieu.getMaBenhNhan()+"\nPhiếu "+phieu.getMaPhieuKham()+"\n\n"
+                        +summary+"\nKhoản chuyển thu: "+FormatUtil.tien(total)+"\n\nSau khi chuyển, kết quả lượt khám sẽ được khóa. Thủ thuật Chờ thực hiện được giữ cho lần khám sau.",back,ok);
+                alert.initOwner(owner());alert.setHeaderText("Gửi kết quả khám sang quầy thanh toán");
+                if(alert.showAndWait().orElse(back)!=ok)return false;
+            }
         }
         KhamBenh_BUS.luuKham(App.session,phieu,new ArrayList<>(dsGhiNhan),new ArrayList<>(dsChiDinh),new ArrayList<>(dsThuoc),finish,Map.of(),total);
         daSua=false;String id=phieu.getMaPhieuKham();
-        if(finish){taiLai();pn_noiDung.setLeft(pn_danhSach);lb_daLuu.setText("Đã gửi phiếu "+id+" sang lễ tân");}else{napPhieu(id);lb_daLuu.setText("Đã lưu kết quả khám");}return true;
+        if(finish){
+            taiLai();pn_noiDung.setLeft(pn_danhSach);
+            lb_daLuu.setText(total!=null&&total.signum()==0?"Đã hoàn tất phiếu "+id+" (không phát sinh hóa đơn)":"Đã gửi phiếu "+id+" sang lễ tân");
+        } else {napPhieu(id);lb_daLuu.setText("Đã lưu kết quả khám");}
+        return true;
     }
     @FXML private void chonChanDoan(){if(duocSua())DieuTriView.chonTinhTrang(owner(),ta_chanDoan.getText()).ifPresent(ta_chanDoan::setText);}
     @FXML private void thongTinKham(){if(!duocSua())return;thucHien(()->{

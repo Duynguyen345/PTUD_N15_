@@ -10,6 +10,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import main.App;
@@ -18,18 +19,21 @@ import entity.SessionContext;
 import util.AlertUtil;
 import entity.Quyen;
 import util.QuyenUtil;
+
 /**
- * Man hinh chinh: sidebar + khung noi dung. Bam menu thi FXML tuong ung duoc nap
- * vao khung giua (1 cua so duy nhat), muc menu dang chon duoc to sang.
+ * Màn hình chính: màu nhận diện riêng theo vai trò (Quản lý / Lễ tân / Bác sĩ)
+ * + hỗ trợ mở nhiều cửa sổ tài khoản nhân viên song song để demo.
  */
 public class GD_Chinh_Controller {
 
+    @FXML private BorderPane rootPane;
     @FXML private StackPane khungNoiDung;
     @FXML private VBox vb_menu;
     @FXML private Button btn_dangXuat;
     @FXML private Label lb_avatar;
     @FXML private Label lb_chipTen;
     @FXML private Label lb_chipVaiTro;
+    @FXML private Label lb_roleBanner;
 
     private Object controllerDangMo;
 
@@ -40,19 +44,13 @@ public class GD_Chinh_Controller {
 
     private void doiIcon(String fxml, boolean dangChon) {
         Button b = nutMap.get(fxml);
-        if (b == null) {
-            return;
-        }
+        if (b == null) return;
         String iconFile = iconMap.get(fxml);
-        if (iconFile == null) {
-            return;
-        }
+        if (iconFile == null) return;
         String ten = dangChon ? iconFile.replace(".png", "_w.png") : iconFile;
         java.net.URL url = App.class.getResource("/pic/" + ten);
-        if (url == null) {
-            return;
-        }
-        b.setGraphic(new ImageView(new Image(url.toString(), 30, 30, true, true)));
+        if (url == null) return;
+        b.setGraphic(new ImageView(new Image(url.toString(), 22, 22, true, true)));
     }
 
     @FXML
@@ -60,38 +58,68 @@ public class GD_Chinh_Controller {
         App.ganManHinhChinh(this);
         SessionContext s = App.session;
         String ten = s == null ? "" : s.getHoTen();
-        String[] tu = ten.trim().split("\s+");
-        lb_avatar.setText(tu[0].isEmpty() ? "?" :
+        String[] tu = ten.trim().split("\\s+");
+        lb_avatar.setText(tu.length == 0 || tu[0].isEmpty() ? "?" :
                 (tu[0].substring(0, 1) + (tu.length > 1 ? tu[tu.length - 1].substring(0, 1) : "")).toUpperCase());
         lb_chipTen.setText(ten);
-        lb_chipVaiTro.setText(s == null || s.getChucVu() == null ? "—" : s.getChucVu().toString());
-        them("Tổng quan", "icon_house.png", "GD_TongQuan", Quyen.XEM_TONG_QUAN);
+        String roleText = s == null || s.getChucVu() == null ? "—" : s.getChucVu().toString();
+        lb_chipVaiTro.setText(roleText);
+
+        // Áp bảng màu nhận diện riêng cho từng Actor
+        if (rootPane != null && s != null && s.getChucVu() != null) {
+            rootPane.getStyleClass().removeAll("actor-quanly", "actor-letan", "actor-bacsi");
+            switch (s.getChucVu()) {
+                case QUAN_LY -> {
+                    rootPane.getStyleClass().add("actor-quanly");
+                    if (lb_roleBanner != null) lb_roleBanner.setText("QUẢN LÝ PHÒNG KHÁM");
+                }
+                case LE_TAN -> {
+                    rootPane.getStyleClass().add("actor-letan");
+                    if (lb_roleBanner != null) lb_roleBanner.setText("LỄ TÂN & THU NGÂN");
+                }
+                case BAC_SI -> {
+                    rootPane.getStyleClass().add("actor-bacsi");
+                    if (lb_roleBanner != null) lb_roleBanner.setText("BÁC SĨ ĐIỀU TRỊ");
+                }
+                default -> {
+                    if (lb_roleBanner != null) lb_roleBanner.setText(roleText.toUpperCase());
+                }
+            }
+        }
+
         them("Hồ sơ bệnh nhân", "icon_folder.png", "GD_QLBenhNhan", Quyen.QL_HO_SO_BENH_NHAN);
-        them("Hóa đơn và thanh toán", "icon_dollar.png", "SoThu", s.getChucVu()==ChucVu.QUAN_LY ? Quyen.XEM_BAO_CAO : Quyen.THU_TIEN);
+        them("Hóa đơn và thanh toán", "icon_dollar.png", "SoThu", s != null && s.getChucVu() == ChucVu.QUAN_LY ? Quyen.XEM_BAO_CAO : Quyen.THU_TIEN);
         them("Lịch hẹn", "icon_clock.png", "LichHen", Quyen.LAP_PHIEU_KHAM);
         them("Lịch làm việc", "icon_clock.png", "LichLam", Quyen.XEM_TONG_QUAN);
         them("Thu chi và thống kê", "icon_chart.png", "ThuChi", Quyen.XEM_BAO_CAO);
-        them("Chốt ca", "icon_receipt.png", "KetCa", s.getChucVu()==ChucVu.QUAN_LY ? Quyen.XEM_BAO_CAO : Quyen.QL_CA_THU_NGAN);
+        them("Chốt ca", "icon_receipt.png", "KetCa", s != null && s.getChucVu() == ChucVu.QUAN_LY ? Quyen.XEM_BAO_CAO : Quyen.QL_CA_THU_NGAN);
         them("Khám và điều trị", "icon_stethoscope.png", "GD_KhamBenh", Quyen.KHAM_BENH);
         them("Lịch sử khám", "icon_history.png", "GD_LichSuKham", Quyen.XEM_LICH_SU_KHAM);
         them("Quản lý hàng hóa", "icon_folder.png", "GD_QLHangHoa", Quyen.QL_HANG_HOA);
         them("Quản lý nhân viên", "icon_users.png", "GD_QLNhanVien", Quyen.QL_NHAN_VIEN);
         them("Quản lý dịch vụ", "icon_tooth.png", "GD_QLDichVu", Quyen.QL_DICH_VU);
         them("Báo cáo lượt khám", "icon_chart.png", "GD_BaoCao", Quyen.XEM_BAO_CAO);
+
+        moTongQuan();
     }
 
-    /** (App.quayVeTrangChu) Ve man Tong quan. */
     public void moTongQuan() {
-        moFxml("GD_TongQuan");
+        SessionContext s = App.session;
+        if (s == null || s.getChucVu() == null) return;
+        String macDinh = switch (s.getChucVu()) {
+            case LE_TAN -> "GD_QLBenhNhan";
+            case BAC_SI -> "GD_KhamBenh";
+            case QUAN_LY -> "ThuChi";
+            default -> "LichLam";
+        };
+        moFxml(macDinh);
     }
 
-    /** Dang xuat: ve man dang nhap. */
     @FXML
     private void dangXuat() {
         App.dangXuat();
     }
 
-    /** Nap FXML vao khung giua + to sang muc menu tuong ung. */
     public void moFxml(String tenFxml) {
         if (!choPhepRoi()) return;
         try {
@@ -123,15 +151,13 @@ public class GD_Chinh_Controller {
         }
     }
 
-        private void them(String tieuDe, String iconFile, String fxml, Quyen quyen) {
-        if (!QuyenUtil.coQuyen(App.session, quyen)) {
-            return;
-        }
+    private void them(String tieuDe, String iconFile, String fxml, Quyen quyen) {
+        if (!QuyenUtil.coQuyen(App.session, quyen)) return;
         Button b = new Button(tieuDe);
         b.setWrapText(true);
         java.net.URL url = App.class.getResource("/pic/" + iconFile);
         if (url != null) {
-            b.setGraphic(new ImageView(new Image(url.toString(), 26, 26, true, true)));
+            b.setGraphic(new ImageView(new Image(url.toString(), 22, 22, true, true)));
         }
         b.getStyleClass().add("menu-btn");
         b.setMaxWidth(Double.MAX_VALUE);

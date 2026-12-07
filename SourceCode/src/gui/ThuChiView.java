@@ -19,7 +19,9 @@ final class ThuChiView extends BangNghiepVu {
         actions.getChildren().addAll(new Label("Từ"),tu,new Label("đến"),den,loai);
         action("Hôm nay",()->{tu.setValue(LocalDate.now());den.setValue(LocalDate.now());load();});
         action("Tháng này",()->{var n=LocalDate.now();tu.setValue(n.withDayOfMonth(1));den.setValue(n.withDayOfMonth(n.lengthOfMonth()));load();});
-        action("Xem",this::load);action("Lập phiếu chi",this::chi);action("Nhập hàng",this::nhap);
+        var xemBtn = button("Xem", this::load); xemBtn.getStyleClass().add("btn-primary");
+        actions.getChildren().add(xemBtn);
+        action("Lập phiếu chi",this::chi);action("Nhập hàng",this::nhap);
         action("Xem tồn kho",()->details("Tồn kho",DieuHanh_BUS.hang(App.session)));
         chart.setAnimated(false);chart.setPrefHeight(245);getChildren().add(chart);load();
     }

@@ -5,14 +5,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.stage.Stage;
 import main.App;
 import bus.TaiKhoan_BUS;
 import entity.SessionContext;
 
-/** UC001 - Dang nhap (chu file: Duy). Dang nhap dung -> man hinh chinh. */
+/** UC001 - Dang nhap. Dang nhap dung -> man hinh chinh. */
 public class GD_DangNhap_Controller {
 
     @FXML private TextField txt_taiKhoan;

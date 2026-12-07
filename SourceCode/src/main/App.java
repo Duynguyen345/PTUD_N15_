@@ -14,7 +14,7 @@ import connectDB.ConnectDB;
 import entity.SessionContext;
 import gui.GD_Chinh_Controller;
 
-/** Entry point + dieu huong 1 cua so (setRoot/openModal) + phien dang nhap. Chu file: Duy. */
+/** Entry point + dieu huong cua so + ho tro mo nhieu cua so tai khoan song song de demo. */
 public class App extends Application {
 
     public static SessionContext session;
@@ -22,6 +22,10 @@ public class App extends Application {
     private static Scene scene;
     private static GD_Chinh_Controller manHinhChinh;
     private static Object yeuCauChuyenManHinh;
+
+    public static Stage layCuaSoChinh() {
+        return primaryStage;
+    }
 
     public static void ganManHinhChinh(GD_Chinh_Controller controller) {
         manHinhChinh = controller;
@@ -38,19 +42,29 @@ public class App extends Application {
         if (manHinhChinh != null) manHinhChinh.moFxml(tenFxml);
     }
 
+    public static void capNhatTieuDeCuaSo() {
+        if (primaryStage == null) return;
+        if (session == null) {
+            primaryStage.setTitle("Nha khoa Sài Gòn — Đăng nhập");
+        } else {
+            String role = session.getChucVu() == null ? "" : "[" + session.getChucVu().toString() + "] ";
+            primaryStage.setTitle(role + session.getHoTen() + " (" + session.getMaNhanVien() + ") — Nha khoa Sài Gòn");
+        }
+    }
+
     public static void dangXuat() {
         if (manHinhChinh != null && !manHinhChinh.choPhepRoi()) return;
         session = null;
         manHinhChinh = null;
         yeuCauChuyenManHinh = null;
+        capNhatTieuDeCuaSo();
         setRoot("GD_DangNhap");
     }
 
     public static void maximizeChinh() {
-        primaryStage.setMaximized(true);
+        if (primaryStage != null) primaryStage.setMaximized(true);
     }
 
-    /** Tieu de hien thi cua cac man hinh (tieng Viet, khong dung ma FXML). */
     private static final java.util.Map<String, String> TIEU_DE = java.util.Map.ofEntries(
             java.util.Map.entry("GD_QLBenhNhan", "Quản lý hồ sơ bệnh nhân"),
             java.util.Map.entry("GD_ThuPhi", "Thanh toán hóa đơn"),
@@ -67,7 +81,6 @@ public class App extends Application {
         }
     }
 
-    /** Dong ung dung tu nut trong giao dien khong co thanh tieu de Windows. */
     public static void dongUngDung() {
         if (manHinhChinh == null || manHinhChinh.choPhepRoi()) javafx.application.Platform.exit();
     }
@@ -82,8 +95,10 @@ public class App extends Application {
                 scene.setRoot(root);
             }
             ganTheme(scene);
-            primaryStage.setScene(scene);
-            primaryStage.centerOnScreen();
+            if (primaryStage != null) {
+                primaryStage.setScene(scene);
+                capNhatTieuDeCuaSo();
+            }
         } catch (IOException ex) {
             throw new RuntimeException("Không mở được màn hình " + tenFxml + ": " + ex.getMessage(), ex);
         }
@@ -104,12 +119,8 @@ public class App extends Application {
             Scene sc = new Scene(root);
             ganTheme(sc);
             modal.setScene(sc);
-            if (width > 0) {
-                modal.setWidth(width);
-            }
-            if (height > 0) {
-                modal.setHeight(height);
-            }
+            if (width > 0) modal.setWidth(width);
+            if (height > 0) modal.setHeight(height);
             modal.showAndWait();
         } catch (IOException ex) {
             throw new RuntimeException("Không mở được màn hình " + tenFxml + ": " + ex.getMessage(), ex);
@@ -123,6 +134,8 @@ public class App extends Application {
         try {
             ConnectDB.getInstance().connect();
         } catch (RuntimeException ex) {
+            System.err.println("[LOI KET NOI CSDL] " + ex.getMessage());
+            ex.printStackTrace(System.err);
             Alert a = new Alert(Alert.AlertType.ERROR,
                     "Không thể kết nối SQL Server. Kiểm tra db.properties và DATA/README.md.\nChi tiết: "
                             + ex.getMessage(),
@@ -132,11 +145,12 @@ public class App extends Application {
             return;
         }
         setRoot("GD_DangNhap");
-        primaryStage.setTitle("Nha khoa Sài Gòn — DentistClinic");
-        primaryStage.getIcons().add(new javafx.scene.image.Image("/pic/logo_glow.png"));
-        primaryStage.setMinWidth(980);
-        primaryStage.setMinHeight(620);
-        primaryStage.setMaximized(true);   // mo luon o che do toan man hinh
+        capNhatTieuDeCuaSo();
+        var iconUrl = App.class.getResource("/pic/logo_glow.png");
+        if (iconUrl != null) primaryStage.getIcons().add(new javafx.scene.image.Image(iconUrl.toString()));
+        primaryStage.setMinWidth(1024);
+        primaryStage.setMinHeight(640);
+        primaryStage.setMaximized(true);
         primaryStage.setOnCloseRequest(e -> { if (manHinhChinh != null && !manHinhChinh.choPhepRoi()) e.consume(); });
         primaryStage.show();
     }

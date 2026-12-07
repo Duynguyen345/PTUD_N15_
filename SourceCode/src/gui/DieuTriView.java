@@ -63,7 +63,7 @@ final class DieuTriView extends VBox {
             new Separator(),BacSiUI.heading("TIẾN TRÌNH ĐIỀU TRỊ",action("+ Thêm ngày điều trị",()->themNgay(null))),tienTrinh);
     }
     private Button action(String text,Runnable run) {var b=BacSiUI.button(text,run);buttons.add(b);return b;}
-    private boolean editable(){return phieu!=null&&phieu.getTrangThai()==TrangThaiPhieuKham.DANG_KHAM;}
+    private boolean editable(){return phieu!=null&&phieu.getTrangThai()==TrangThaiPhieuKham.DANG_KHAM&&LocalDate.now().equals(phieu.getNgayKham());}
     private void check(){if(!editable())throw new IllegalStateException("Mời bệnh nhân vào khám trước khi chỉnh sửa.");}
     private javafx.stage.Window owner(){return getScene().getWindow();}
     private static String viTri(DieuTriRang r){return r.getRang().isBlank()?"Toàn hàm":r.getRang();}
@@ -90,9 +90,15 @@ final class DieuTriView extends VBox {
         for(var d:rows){var g=new GhiNhanKham("chart-"+d.rang.getRang());g.setDsRang(d.rang.getRang().isBlank()?List.of():List.of(d.rang.getRang()));
             g.setTrangThai(switch(d.rang.getTrangThai()){case CHO->GhiNhanKham.TrangThai.CHO_THUC_HIEN;case DANG->GhiNhanKham.TrangThai.DANG_THUC_HIEN;case XONG->GhiNhanKham.TrangThai.DA_THUC_HIEN;case HUY->GhiNhanKham.TrangThai.HUY;});marks.add(g);}
         marks.sort(Comparator.comparingInt(g->switch(g.getTrangThai()){case DANG_THUC_HIEN->3;case CHO_THUC_HIEN->2;case DA_THUC_HIEN->1;default->0;}));soDo.hienThiGhiNhan(marks);
-        BigDecimal all=BigDecimal.ZERO,done=BigDecimal.ZERO;
-        for(var d:rows)if(d.dichVu!=null&&d.rang.getTrangThai()!=DieuTriRang.TrangThai.HUY){all=all.add(d.rang.getGia());if(d.rang.getTrangThai()==DieuTriRang.TrangThai.XONG)done=done.add(d.rang.getGia());}
-        tong.setText("Chi phí dự kiến: "+FormatUtil.tien(all)+"     Đã hoàn thành: "+FormatUtil.tien(done)+"     Chưa hoàn thành: "+FormatUtil.tien(all.subtract(done)));
+        BigDecimal all=BigDecimal.ZERO,done=BigDecimal.ZERO,inProg=BigDecimal.ZERO;
+        for(var d:rows)if(d.dichVu!=null&&d.rang.getTrangThai()!=DieuTriRang.TrangThai.HUY){
+            all=all.add(d.rang.getGia());
+            if(d.rang.getTrangThai()==DieuTriRang.TrangThai.XONG) done=done.add(d.rang.getGia());
+            else if(d.rang.getTrangThai()==DieuTriRang.TrangThai.DANG) inProg=inProg.add(d.rang.getGia());
+        }
+        tong.setText("Chi phí dự kiến: "+FormatUtil.tien(all)+"     Đã hoàn thành: "+FormatUtil.tien(done)
+                +"     Đang điều trị (liệu trình): "+FormatUtil.tien(inProg)
+                +"     Chờ thực hiện: "+FormatUtil.tien(all.subtract(done).subtract(inProg)));
         tienTrinh.getChildren().clear();var groups=new TreeMap<LocalDate,List<Buoc>>(Comparator.reverseOrder());
         for(var d:rows)for(var step:d.rang.getTienTrinh())groups.computeIfAbsent(step.ngay(),k->new ArrayList<>()).add(new Buoc(d,step));
         for(var entry:groups.entrySet()){
@@ -139,7 +145,7 @@ final class DieuTriView extends VBox {
         var all=bus.DichVu_BUS.danhSachDichVuDangPhucVu(App.session);
         Runnable filter=()->{var g=group.getSelectionModel().getSelectedItem();table.getItems().setAll(all.stream().filter(d->("Tất cả".equals(g)||Objects.equals(g,d.getNhomDichVu()))&&GoiTuKhoa.chuanHoa(d.getMaDichVu()+" "+d.getTenDichVu()).contains(GoiTuKhoa.chuanHoa(search.getText()))).toList());};
         search.textProperty().addListener((o,a,b)->filter.run());group.getSelectionModel().selectedItemProperty().addListener((o,a,b)->filter.run());filter.run();
-        var quick=new FlowPane(6,6);for(var term:List.of("Khám","Trám","Tủy","Vôi","Bóng"))quick.getChildren().add(BacSiUI.link(term,()->{group.getSelectionModel().selectFirst();search.setText(term);}));
+        var quick=new FlowPane(6,6);for(var term:List.of("Khám","Trám","Tủy","Vôi","Bóng","Niềng","Implant"))quick.getChildren().add(BacSiUI.link(term,()->{group.getSelectionModel().selectFirst();search.setText(term);}));
         var groups=new VBox(8,BacSiUI.label("NHÓM THỦ THUẬT","doctor-section"),group);groups.setMinWidth(180);groups.setPrefWidth(220);groups.setMaxWidth(250);
         var split=new SplitPane(groups,table);split.setDividerPositions(.22);split.setPrefHeight(420);VBox.setVgrow(group,Priority.ALWAYS);
         return BacSiUI.dialog(owner,"CHỌN THỦ THUẬT ĐIỀU TRỊ",new VBox(12,search,quick,split),1020,"Chọn thủ thuật",()->{if(chosen.isEmpty())throw new IllegalArgumentException("Tích chọn ít nhất một thủ thuật.");return List.copyOf(chosen.values());}).showAndWait();

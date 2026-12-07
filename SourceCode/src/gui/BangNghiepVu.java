@@ -69,22 +69,51 @@ class BangNghiepVu extends VBox {
         form(title,"Lưu",save,fields);
     }
     static void form(String title,String submit,Runnable save,Object... fields) {
-        Dialog<Void> dlg=new Dialog<>(); dlg.setTitle(title);
-        GridPane grid=new GridPane(); grid.setHgap(12); grid.setVgap(9); grid.setPadding(new Insets(12));
+        Dialog<Void> dlg=new Dialog<>();
+        javafx.stage.Window.getWindows().stream().filter(w->w.isShowing()&&w.isFocused()).findFirst()
+                .or(()->javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isShowing).findFirst())
+                .ifPresent(dlg::initOwner);
+        dlg.setTitle(title);dlg.setResizable(true);
+        var pane=dlg.getDialogPane();
+        var css=main.App.class.getResource("/gui/ungdung.css");
+        if(css!=null) pane.getStylesheets().add(css.toExternalForm());
+        pane.getStyleClass().add("reception-dialog");
+        GridPane grid=new GridPane(); grid.setHgap(16); grid.setVgap(12); grid.setPadding(new Insets(10));
+        var c1=new ColumnConstraints(145); var c2=new ColumnConstraints(); c2.setHgrow(Priority.ALWAYS);
+        grid.getColumnConstraints().addAll(c1,c2);
         for(int i=0;i<fields.length;i+=2) {
-            grid.add(new Label((String)fields[i]),0,i/2); grid.add((Node)fields[i+1],1,i/2);
+            Label l=new Label((String)fields[i]); l.getStyleClass().add("reception-muted"); l.setWrapText(true);
+            Node n=(Node)fields[i+1];
+            if(n instanceof Control ctrl) ctrl.setMaxWidth(Double.MAX_VALUE);
+            GridPane.setHgrow(n,Priority.ALWAYS);
+            grid.add(l,0,i/2); grid.add(n,1,i/2);
         }
-        ScrollPane scroll=new ScrollPane(grid); scroll.setFitToWidth(true); scroll.setMaxHeight(550);
-        dlg.getDialogPane().setContent(scroll); ButtonType ok=new ButtonType(submit,ButtonBar.ButtonData.OK_DONE);
-        dlg.getDialogPane().getButtonTypes().addAll(ok,new ButtonType("Hủy",ButtonBar.ButtonData.CANCEL_CLOSE));
-        dlg.getDialogPane().lookupButton(ok).addEventFilter(javafx.event.ActionEvent.ACTION,e->{
+        ScrollPane scroll=new ScrollPane(grid); scroll.setFitToWidth(true); scroll.setPrefViewportWidth(620); scroll.setMaxHeight(560);
+        Label heading=new Label(title); heading.getStyleClass().add("reception-title");
+        pane.setContent(new VBox(12,heading,scroll));
+        ButtonType ok=new ButtonType(submit,ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().addAll(ok,new ButtonType("Hủy",ButtonBar.ButtonData.CANCEL_CLOSE));
+        pane.lookupButton(ok).getStyleClass().add("btn-primary");
+        pane.lookupButton(ok).addEventFilter(javafx.event.ActionEvent.ACTION,e->{
             try { save.run(); } catch(RuntimeException ex) {e.consume(); AlertUtil.baoLoi(ex.getMessage());}
         });
         dlg.showAndWait();
     }
     static void details(String title,Sql.Grid grid) {
-        Dialog<Void> dlg=new Dialog<>(); dlg.setTitle(title);
-        BangNghiepVu view=new BangNghiepVu(title); view.show(grid); view.setPrefSize(720,360);
-        dlg.getDialogPane().setContent(view); dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE); dlg.showAndWait();
+        Dialog<Void> dlg=new Dialog<>();
+        javafx.stage.Window.getWindows().stream().filter(w->w.isShowing()&&w.isFocused()).findFirst()
+                .or(()->javafx.stage.Window.getWindows().stream().filter(javafx.stage.Window::isShowing).findFirst())
+                .ifPresent(dlg::initOwner);
+        dlg.setTitle(title);dlg.setResizable(true);
+        var pane=dlg.getDialogPane();
+        var css=main.App.class.getResource("/gui/ungdung.css");
+        if(css!=null) pane.getStylesheets().add(css.toExternalForm());
+        pane.getStyleClass().add("reception-dialog");
+        BangNghiepVu view=new BangNghiepVu(title);
+        LeTanUI.table(view.table,"Chưa có dữ liệu.");
+        view.table.setFixedCellSize(44);
+        view.actions.setVisible(false);view.actions.setManaged(false);
+        view.show(grid); view.setPrefSize(900,480);
+        pane.setContent(view); pane.getButtonTypes().add(ButtonType.CLOSE); dlg.showAndWait();
     }
 }
