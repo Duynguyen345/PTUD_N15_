@@ -8,10 +8,26 @@ import java.time.*;
 import java.math.BigDecimal;
 import java.util.*;
 
+/** Điều phối ca trực, lịch hẹn và các khoản thu chi của phòng khám. */
 public final class DieuHanh_BUS {
+    /** Dùng lớp qua các thành viên tĩnh. */
     private DieuHanh_BUS() {}
+    /**
+     * Yêu cầu quyền quản lý cho thao tác điều hành.
+     * @param s phiên đăng nhập của nhân viên
+     */
     private static void quanLy(SessionContext s) { QuyenUtil.kiemTraQuyen(s,ChucVu.QUAN_LY); }
+    /**
+     * Yêu cầu quyền lễ tân cho thao tác tại quầy.
+     * @param s phiên đăng nhập của nhân viên
+     */
     private static void leTan(SessionContext s) { QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN); }
+    /**
+     * Liệt kê nhân viên để chọn khi phân công hoặc đặt lịch.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nhaSi nha sĩ
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid nhanVien(SessionContext s,boolean nhaSi) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.read("""
@@ -21,11 +37,23 @@ public final class DieuHanh_BUS {
             ORDER BY CASE n.chucVu WHEN 'BAC_SI' THEN 0 ELSE 1 END, n.hoTen
             """,nhaSi?1:0);
     }
+    /**
+     * Cập nhật chuyên khoa của nhân viên.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nv mã nhân viên
+     * @param ck chuyên khoa
+     */
     public static void chuyenKhoa(SessionContext s,String nv,String ck) {
         quanLy(s);
         if(Sql.transaction(c->Sql.update(c,"UPDATE NhanVien SET chuyenKhoa=? WHERE maNhanVien=? AND chucVu='BAC_SI'",ck,nv))!=1)
             throw new IllegalArgumentException("Chọn nha sĩ.");
     }
+    /**
+     * Tra lịch làm việc của nhân viên theo ngày.
+     * @param s phiên đăng nhập của nhân viên
+     * @param ngay ngày cần xử lý
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid lichLam(SessionContext s,LocalDate ngay) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.BAC_SI,ChucVu.QUAN_LY);
         LocalDate dau=ngay.with(java.time.DayOfWeek.MONDAY);
@@ -38,6 +66,12 @@ public final class DieuHanh_BUS {
             ORDER BY ngay,ca,CASE n.chucVu WHEN 'BAC_SI' THEN 0 WHEN 'LE_TAN' THEN 1 ELSE 2 END,hoTen
             """,s.getChucVu()==ChucVu.QUAN_LY?1:0,s.getMaNhanVien(),dau,dau.plusDays(6));
     }
+    /**
+     * Xác định ca trực đã kết thúc theo ngày và giờ hiện tại.
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @return true nếu ca được xét đã kết thúc
+     */
     public static boolean caDaQua(LocalDate ngay,String ca) {
         if(ngay==null) return true;
         LocalDate homNay=LocalDate.now();
@@ -46,9 +80,48 @@ public final class DieuHanh_BUS {
         int gio=LocalTime.now().getHour();
         return ("Sáng".equals(ca)&&gio>=12)||("Chiều".equals(ca)&&gio>=18);
     }
+    /**
+     * Phân công nhân viên làm việc vào ngày và ca đã chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nv mã nhân viên
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @param note ghi chú
+     */
     public static void xepCa(SessionContext s,String nv,LocalDate ngay,String ca,String note) {
         xepCa(s,nv,ngay,ca,note,null);
     }
+    /**
+     * Liệt kê phòng để phân công trực trong ca đã chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
+    public static Sql.Grid phongPhanCa(SessionContext s,LocalDate ngay,String ca) {
+        quanLy(s);
+        return Sql.read("""
+            SELECT p.maPhong,
+                   CONCAT(p.tenPhong, N' — ',
+                          COALESCE(N'Đã xếp: ' + (SELECT TOP 1 n.hoTen
+                                                  FROM LichLam l JOIN NhanVien n ON n.maNhanVien=l.maNhanVien
+                                                  WHERE l.ngay=? AND l.ca=? AND l.maPhong=p.maPhong),
+                                   N'Trống ca này')),
+                   CASE WHEN EXISTS (SELECT 1 FROM LichLam l WHERE l.ngay=? AND l.ca=? AND l.maPhong=p.maPhong) THEN '1' ELSE '0' END
+            FROM PhongKham p
+            WHERE p.dangNhanBenh=1
+            ORDER BY p.maPhong
+            """,ngay,ca,ngay,ca);
+    }
+    /**
+     * Phân công nhân viên làm việc vào ngày và ca đã chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nv mã nhân viên
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @param note ghi chú
+     * @param phong mã phòng khám
+     */
     public static void xepCa(SessionContext s,String nv,LocalDate ngay,String ca,String note,String phong) {
         quanLy(s);
         if(!Set.of("Sáng","Chiều","Tối").contains(ca)) throw new IllegalArgumentException("Chọn ca làm việc.");
@@ -75,6 +148,13 @@ public final class DieuHanh_BUS {
             Sql.update(c,"INSERT LichLam(maNhanVien,ngay,ca,ghiChu,maPhong) VALUES(?,?,?,?,?)",nv,ngay,ca,note,resolvedPhong); return null;
         });
     }
+    /**
+     * Gỡ ca trực đã chọn khỏi lịch làm việc của nhân viên.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nv mã nhân viên
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     */
     public static void xoaCa(SessionContext s,String nv,LocalDate ngay,String ca) {
         quanLy(s);
         if(nv==null||nv.isBlank()||!Set.of("Sáng","Chiều","Tối").contains(ca)) throw new IllegalArgumentException("Chọn ca cần xóa.");
@@ -85,11 +165,40 @@ public final class DieuHanh_BUS {
             return null;
         });
     }
+    /**
+     * Thống kê phòng, phiếu và lịch hẹn bị ảnh hưởng khi thay bác sĩ.
+     * @param maPhong mã phòng
+     * @param tenPhong tên phòng
+     * @param soPhieuCho số phiếu chờ
+     * @param soPhieuDangKham số phiếu đang khám
+     * @param soLichHen số lịch hẹn
+     */
     public record XemTruocThayCa(String maPhong, String tenPhong, int soPhieuCho, int soPhieuDangKham, int soLichHen) {}
+    /**
+     * Các lượt khám và lịch hẹn đã chuyển hoặc cần xác nhận sau khi thay ca.
+     * @param bsCu mã bác sĩ trước khi thay ca
+     * @param tenBsCu tên bác sĩ bàn giao
+     * @param bsMoi mã bác sĩ nhận thay ca
+     * @param tenBsMoi tên bác sĩ nhận ca
+     * @param maPhong mã phòng
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @param soPhieuCho số phiếu chờ
+     * @param soPhieuDangKham số phiếu đang khám
+     * @param soLichHenChuyen số lịch hẹn chuyển
+     * @param lichHenCanXacNhan lịch hẹn cần xác nhận lại sau khi thay ca
+     * @param lichHenTrungGio lịch hẹn trùng giờ
+     */
     public record KetQuaThayCa(String bsCu, String tenBsCu, String bsMoi, String tenBsMoi, String maPhong, LocalDate ngay,
                                String ca, int soPhieuCho, int soPhieuDangKham, int soLichHenChuyen,
                                List<String> lichHenCanXacNhan, List<String> lichHenTrungGio) {}
 
+    /**
+     * Xác định thời điểm bắt đầu và kết thúc của ca.
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @return mảng ngày giờ
+     */
     private static LocalDateTime[] khungGioCa(LocalDate ngay, String ca) {
         return switch (ca) {
             case "Sáng" -> new LocalDateTime[]{ngay.atStartOfDay(), ngay.atTime(12, 0)};
@@ -98,6 +207,14 @@ public final class DieuHanh_BUS {
         };
     }
 
+    /**
+     * Đếm phiếu và lịch hẹn sẽ bị ảnh hưởng nếu thay bác sĩ trực.
+     * @param s phiên đăng nhập của nhân viên
+     * @param bsCu mã bác sĩ trước khi thay ca
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @return xem trước thay ca
+     */
     public static XemTruocThayCa xemTruocThayCa(SessionContext s, String bsCu, LocalDate ngay, String ca) {
         quanLy(s);
         var info = Sql.read("""
@@ -123,7 +240,16 @@ public final class DieuHanh_BUS {
         return new XemTruocThayCa(maPhong, tenPhong, cho, dang, hen);
     }
 
-    /** Thay ca bác sĩ đột xuất trong 1 transaction: đổi LichLam, chuyển phiếu CHO_KHAM/DANG_KHAM (giữ STT), cập nhật LichHen và ghi NhatKyNghiepVu. */
+    /**
+     * Thay ca bác sĩ đột xuất trong 1 transaction: đổi LichLam, chuyển phiếu CHO_KHAM/DANG_KHAM (giữ STT), cập nhật LichHen và ghi NhatKyNghiepVu.
+     * @param s phiên đăng nhập của nhân viên
+     * @param bsCu mã bác sĩ trước khi thay ca
+     * @param bsMoi mã bác sĩ nhận thay ca
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     * @param lyDo lý do
+     * @return kết quả thay ca
+     */
     public static KetQuaThayCa thayCa(SessionContext s, String bsCu, String bsMoi, LocalDate ngay, String ca, String lyDo) {
         quanLy(s);
         if (bsCu == null || bsCu.isBlank() || bsMoi == null || bsMoi.isBlank())
@@ -241,6 +367,11 @@ public final class DieuHanh_BUS {
         });
     }
 
+    /**
+     * Tra các lần thay đổi nghiệp vụ đã lưu.
+     * @param s phiên đăng nhập của nhân viên
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid nhatKyNghiepVu(SessionContext s) {
         quanLy(s);
         return Sql.read("""
@@ -259,9 +390,22 @@ public final class DieuHanh_BUS {
             ORDER BY k.thoiDiem DESC, k.id DESC
             """);
     }
+    /**
+     * Tra lịch hẹn trong khoảng thời gian được chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param ngay ngày cần xử lý
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid lichHen(SessionContext s,LocalDate ngay) {
         return lichHen(s,ngay,ngay);
     }
+    /**
+     * Tra lịch hẹn trong khoảng thời gian được chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param tu ngày bắt đầu
+     * @param den ngày kết thúc
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid lichHen(SessionContext s,LocalDate tu,LocalDate den) {
         leTan(s);
         if(tu==null||den==null||den.isBefore(tu)||java.time.temporal.ChronoUnit.DAYS.between(tu,den)>366)
@@ -278,7 +422,13 @@ public final class DieuHanh_BUS {
             WHERE batDau>=? AND batDau<DATEADD(day,1,CAST(? AS date)) ORDER BY batDau,maLich
             """,tu,den);
     }
-    /** Status changes do not silently rewrite the appointment time or create a visit. */
+    /**
+     * Đổi trạng thái lịch hẹn, giữ giờ hẹn và để bước tiếp nhận lập phiếu khám.
+     * @param s phiên đăng nhập của nhân viên
+     * @param id mã định danh cần tra cứu
+     * @param status trạng thái được chọn
+     * @param daXem giá trị đã đọc trước khi cập nhật
+     */
     public static void doiTrangThaiHen(SessionContext s,String id,String status,String daXem) {
         leTan(s);
         String next=switch(status){case "Đặt lịch trước"->"DA_HEN";case "Đã tới quầy"->"DA_DEN";case "Hủy lịch"->"DA_HUY";default->throw new IllegalArgumentException("Chọn trạng thái lịch hẹn.");};
@@ -305,21 +455,63 @@ public final class DieuHanh_BUS {
             Sql.update(c,"UPDATE LichHen SET trangThai=?,datTruoc=1 WHERE maLich=?",next,id);return null;
         });
     }
+    /**
+     * Lưu lịch hẹn của bệnh nhân với bác sĩ trong khoảng giờ đã chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param id mã định danh cần tra cứu
+     * @param bn mã bệnh nhân
+     * @param bs mã bác sĩ
+     * @param dau thời điểm bắt đầu
+     * @param cuoi thời điểm kết thúc
+     * @param note ghi chú
+     */
     public static void hen(SessionContext s,String id,String bn,String bs,LocalDateTime dau,LocalDateTime cuoi,String note) {
         hen(s,id,bn,bs,dau,cuoi,note,"Đặt lịch");
     }
+    /**
+     * Lưu lịch hẹn của bệnh nhân với bác sĩ trong khoảng giờ đã chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param id mã định danh cần tra cứu
+     * @param bn mã bệnh nhân
+     * @param bs mã bác sĩ
+     * @param dau thời điểm bắt đầu
+     * @param cuoi thời điểm kết thúc
+     * @param note ghi chú
+     * @param tt trạng thái
+     */
     public static void hen(SessionContext s,String id,String bn,String bs,LocalDateTime dau,LocalDateTime cuoi,String note,String tt) {
         hen(s,id,bn,bs,dau,cuoi,note,tt,null);
     }
+    /**
+     * Lưu lịch tái khám có thời điểm bắt đầu và kết thúc.
+     * @param s phiên đăng nhập của nhân viên
+     * @param phieu mã phiếu khám
+     * @param bs mã bác sĩ
+     * @param dau thời điểm bắt đầu
+     * @param cuoi thời điểm kết thúc
+     * @param note ghi chú
+     */
     public static void henTaiKhamCoGio(SessionContext s,String phieu,String bs,LocalDateTime dau,LocalDateTime cuoi,String note) {
         var p=KhamBenh_BUS.layPhieuCuaToi(s,phieu);
         hen(s,null,p.getMaBenhNhan(),bs,dau,cuoi,note,"Đặt lịch",phieu);
     }
+    /**
+     * Lưu lịch hẹn của bệnh nhân với bác sĩ trong khoảng giờ đã chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param id mã định danh cần tra cứu
+     * @param bn mã bệnh nhân
+     * @param bs mã bác sĩ
+     * @param dau thời điểm bắt đầu
+     * @param cuoi thời điểm kết thúc
+     * @param note ghi chú
+     * @param tt trạng thái
+     * @param phieu mã phiếu khám
+     */
     private static void hen(SessionContext s,String id,String bn,String bs,LocalDateTime dau,LocalDateTime cuoi,String note,String tt,String phieu) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.BAC_SI);
         if(s.getChucVu()==ChucVu.BAC_SI) {
             KhamBenh_BUS.kiemTraBenhNhan(s,bn);
-            if(id!=null || !tt.equals("Đặt lịch")) throw new IllegalArgumentException("Bác sĩ chỉ tạo lịch tái khám cho bệnh nhân đã tiếp nhận.");
+            if(!s.getMaNhanVien().equals(bs) || id!=null || !tt.equals("Đặt lịch")) throw new IllegalArgumentException("Bác sĩ chỉ tạo lịch tái khám cho bệnh nhân đã tiếp nhận.");
         }
         if(!Set.of("Đặt lịch","Đặt lịch trước","Đã tới quầy").contains(tt)) throw new IllegalArgumentException("Chọn trạng thái hẹn.");
         boolean truoc=tt.equals("Đặt lịch trước");
@@ -362,6 +554,12 @@ public final class DieuHanh_BUS {
             return null;
         });
     }
+    /**
+     * Cập nhật lịch hẹn sang trạng thái được yêu cầu.
+     * @param s phiên đăng nhập của nhân viên
+     * @param id mã định danh cần tra cứu
+     * @param tt trạng thái
+     */
     public static void dongHen(SessionContext s,String id,String tt) {
         leTan(s);
         if(!Set.of("DA_HUY","VANG_MAT").contains(tt)) throw new IllegalArgumentException("Trạng thái lịch không hợp lệ.");
@@ -369,6 +567,14 @@ public final class DieuHanh_BUS {
             throw new IllegalStateException("Lịch hẹn đã được xử lý.");
     }
 
+    /**
+     * Kiểm tra bác sĩ trực trong toàn bộ khoảng hẹn.
+     * @param c kết nối JDBC đang dùng
+     * @param bs mã bác sĩ
+     * @param dau thời điểm bắt đầu
+     * @param cuoi thời điểm kết thúc
+     * @return true nếu bác sĩ trực suốt khoảng hẹn
+     */
     private static boolean coCa(java.sql.Connection c,String bs,LocalDateTime dau,LocalDateTime cuoi) throws java.sql.SQLException {
         if (!dau.toLocalDate().equals(cuoi.toLocalDate())) return false;
         String ca = TiepNhan_BUS.caLuc(dau.toLocalTime());
@@ -376,12 +582,30 @@ public final class DieuHanh_BUS {
         return Sql.one(c,"SELECT maNhanVien FROM LichLam WHERE maNhanVien=? AND ngay=? AND ca=?",bs,dau.toLocalDate(),ca) != null;
     }
 
+    /**
+     * Tra lịch bác sĩ theo khoảng giờ và gợi ý thời điểm còn trống.
+     * @param s phiên đăng nhập của nhân viên
+     * @param id mã định danh cần tra cứu
+     * @param bs mã bác sĩ
+     * @param dau thời điểm bắt đầu
+     * @param cuoi thời điểm kết thúc
+     * @return gợi ý về bác sĩ hoặc giờ hẹn có thể chọn
+     */
     public static String kiemTraLichTrong(SessionContext s,String id,String bs,LocalDateTime dau,LocalDateTime cuoi) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.BAC_SI);
         if (!cuoi.isAfter(dau) || dau.isBefore(LocalDateTime.now())) throw new IllegalArgumentException("Chọn khung giờ hợp lệ trong tương lai.");
         return Sql.transaction(c -> goiYTrong(c,id,bs,dau,cuoi));
     }
 
+    /**
+     * Tìm bác sĩ hoặc thời điểm thay thế cho lịch hẹn.
+     * @param c kết nối JDBC đang dùng
+     * @param id mã định danh cần tra cứu
+     * @param bs mã bác sĩ
+     * @param dau thời điểm bắt đầu
+     * @param cuoi thời điểm kết thúc
+     * @return gợi ý bác sĩ hoặc giờ còn trống
+     */
     private static String goiYTrong(java.sql.Connection c,String id,String bs,LocalDateTime dau,LocalDateTime cuoi) throws java.sql.SQLException {
         var trong = new ArrayList<String>();
         for (var nv : Sql.query(c,"SELECT n.maNhanVien,n.hoTen FROM NhanVien n JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien WHERE n.chucVu='BAC_SI' AND n.conLamViec=1 AND t.trangThai='HOAT_DONG' ORDER BY n.hoTen").rows())
@@ -396,9 +620,17 @@ public final class DieuHanh_BUS {
         }
         return "Các ca làm việc trong ngày chưa có khoảng trống phù hợp. Chọn ngày khác.";
     }
+    /**
+     * Lập lịch tái khám từ phiếu vừa khám.
+     * @param c kết nối JDBC đang dùng
+     * @param pk phiếu khám
+     * @param ngay ngày cần xử lý
+     */
     static void henTaiKham(java.sql.Connection c,PhieuKham pk,LocalDate ngay) throws java.sql.SQLException {
         String id=Sql.one(c,"SELECT maLich FROM LichHen WITH(UPDLOCK,HOLDLOCK) WHERE phieuChiDinh=?",pk.getMaPhieuKham());
         if(id!=null) {
+            if(ngay!=null && Sql.one(c,"SELECT maLich FROM LichHen WHERE maLich=? AND choGio=0 AND CAST(batDau AS date)<>?",id,ngay)!=null)
+                throw new IllegalArgumentException("Lịch tái khám đã xác nhận giờ. Lễ tân cần đổi lịch hẹn này.");
             if(ngay==null) Sql.update(c,"DELETE LichHen WHERE maLich=? AND choGio=1 AND trangThai='DA_HEN' AND maPhieuKham IS NULL",id);
             else Sql.update(c,"UPDATE LichHen SET batDau=?,ketThuc=? WHERE maLich=? AND choGio=1 AND trangThai='DA_HEN' AND maPhieuKham IS NULL",ngay.atStartOfDay(),ngay.atStartOfDay().plusMinutes(1),id);
         } else if(ngay!=null) {
@@ -408,10 +640,29 @@ public final class DieuHanh_BUS {
                     BoDem_DAO.layMaMoi(c,"LH",LocalDate.now()),pk.getMaBenhNhan(),pk.getMaNhanVien(),ngay.atStartOfDay(),ngay.atStartOfDay().plusMinutes(1),pk.getMaPhieuKham());
         }
     }
+    /**
+     * Liệt kê mặt hàng, lượng tồn và giá nhập để lập phiếu nhập kho.
+     * @param s phiên đăng nhập của nhân viên
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid hang(SessionContext s) {
         quanLy(s); return Sql.read("SELECT maHangHoa [Mã],tenHangHoa [Hàng hóa],donViTinh [ĐVT],soLuongTon [Tồn],loai [Loại],giaNhap [Giá nhập] FROM HangHoa ORDER BY tenHangHoa");
     }
+    /**
+     * Một mặt hàng cùng số lượng và giá nhập.
+     * @param hang mã hàng hóa
+     * @param loai loại
+     * @param sl số lượng
+     * @param gia giá
+     */
     public record DongNhap(String hang,String loai,int sl,BigDecimal gia) {}
+    /**
+     * Lưu các mặt hàng nhập từ nhà cung cấp và cập nhật kho.
+     * @param s phiên đăng nhập của nhân viên
+     * @param ngay ngày cần xử lý
+     * @param ncc nhà cung cấp
+     * @param lines các dòng chi tiết
+     */
     public static void nhap(SessionContext s,LocalDate ngay,String ncc,List<DongNhap> lines) {
         quanLy(s);
         if(ncc.isBlank() || lines.isEmpty()) throw new IllegalArgumentException("Nhập nhà cung cấp và ít nhất một mặt hàng.");
@@ -428,15 +679,31 @@ public final class DieuHanh_BUS {
             return null;
         });
     }
+    /**
+     * Ghi khoản chi theo ngày và lý do.
+     * @param s phiên đăng nhập của nhân viên
+     * @param ngay ngày cần xử lý
+     * @param lyDo lý do
+     * @param tien tiền
+     */
     public static void chi(SessionContext s,LocalDate ngay,String lyDo,BigDecimal tien) {
         quanLy(s);
         if(lyDo.isBlank() || tien.signum()<=0 || tien.scale()>2) throw new IllegalArgumentException("Nhập lý do và số tiền chi hợp lệ.");
         Sql.transaction(c->Sql.update(c,"INSERT PhieuChi VALUES(?,?,?,?,?)",BoDem_DAO.layMaMoi(c,"PC",LocalDate.now()),ngay,lyDo,tien,s.getMaNhanVien()));
     }
+    /** Truy vấn thu thập các khoản chi cho báo cáo. */
     private static final String CHI="""
         SELECT p.ngay,p.maPhieu,p.nhaCungCap noiDung,SUM(d.soLuong*d.donGia) tien FROM PhieuNhap p JOIN DongNhap d ON d.maPhieu=p.maPhieu GROUP BY p.ngay,p.maPhieu,p.nhaCungCap
         UNION ALL SELECT ngay,maPhieu,noiDung,soTien FROM PhieuChi
         """;
+    /**
+     * Tổng hợp số liệu thu chi theo loại báo cáo và khoảng ngày.
+     * @param s phiên đăng nhập của nhân viên
+     * @param loai loại
+     * @param tu ngày bắt đầu
+     * @param den ngày kết thúc
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid baoCao(SessionContext s,String loai,LocalDate tu,LocalDate den) {
         quanLy(s);
         if(den.isBefore(tu)) throw new IllegalArgumentException("Khoảng ngày không hợp lệ.");
