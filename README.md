@@ -6,12 +6,22 @@
 
 ## Phân công nhiệm vụ 4 thành viên
 
-| Thành viên | Vai trò phụ trách | Phạm vi công việc chính |
+| Thành viên | Nhóm chức năng | Công việc phụ trách |
 |---|---|---|
-| **Nguyễn Tuấn Duy** | **Quản lý** | Khung ứng dụng chính (`GD_Chinh`), xác thực đăng nhập/đăng xuất và kiểm tra phân quyền (`TaiKhoan_BUS`, `QuyenUtil`); quản lý nhân sự & tài khoản (`NhanVienView`, `NhanVien_BUS`); phân ca làm việc, thay ca bác sĩ đột xuất và nhật ký nghiệp vụ (`LichPhongKhamView`, `DieuHanh_BUS`); quản lý danh mục dịch vụ (`GD_QLDichVu`), hàng hóa/tồn kho (`GD_QLHangHoa`); duyệt giảm giá, mở lại phiếu, chốt ca thay khi cần; thu chi, thống kê và báo cáo lượt khám (`ThuChiView`, `GD_BaoCao`). |
-| **Hoàng Đình Huy** | **Lễ tân & Thu ngân** | Quản lý hồ sơ bệnh nhân không load-all (`HoSoBenhNhanView`, `TiepNhan_BUS`, `BenhNhan_BUS`); tiếp nhận khám theo bác sĩ trong ca trực (tự xác định phòng theo lịch trực, cấp STT theo phòng, in phiếu tiếp nhận, hủy lượt chờ, cảnh báo công nợ cũ); quản lý lịch hẹn 3 trạng thái (`Đặt lịch trước`, `Đã tới quầy`, `Hủy lịch`), kiểm tra lịch trống/gợi ý bác sĩ và tiếp nhận trực tiếp từ lịch hẹn; thanh toán cuối lượt & theo dõi công nợ liệu trình nhiều buổi (`ThanhToanView`, `SoThuView`, `SoThu_BUS`), in hóa đơn (`HoaDonBillView`); nhận ca, đối chiếu, chốt ca bàn giao và xuất bảng kê Excel (`ChotCaView`). |
-| **Huỳnh Quốc Thắng** | **Bác sĩ** | Luồng khám lâm sàng và điều trị (`GD_KhamBenh`, `KhamBenh_BUS`, `HangCho_BUS`): hàng chờ khám theo ca trực (chặn khám phiếu ngày quá khứ), chẩn đoán theo sơ đồ răng FDI (`SoDoRang`), lập kế hoạch điều trị với đơn giá riêng cho từng răng (`DieuTriView`), cập nhật tiến trình điều trị theo ngày (`Chờ thực hiện`, `Đang điều trị`, `Hoàn thành`, `Đã hủy`) và tiếp tục kế hoạch ở các buổi tái khám. |
-| **Phan Chí Thanh** | **Bác sĩ** | Hỗ trợ chuyên môn luồng bác sĩ: chuẩn hóa chọn nhanh tình trạng răng/thủ thuật, kê đơn thuốc và xem/in đơn thuốc (`KeDonThuocDialog`, `DonThuocView`), đặt lịch tái khám có kiểm tra lịch trống ngay từ màn khám, tra cứu lịch sử khám theo điều kiện (`GD_LichSuKham`) và xem kết quả/tệp đính kèm. |
+| **Hoàng Đình Huy** | Hồ sơ bệnh nhân và tiếp nhận | Tra cứu, thêm, sửa hồ sơ, ghi nhận dị ứng, chọn bác sĩ trực và cấp số thứ tự theo phòng. |
+| | Quản lý lịch hẹn | Đặt lịch, cập nhật trạng thái và tiếp nhận bệnh nhân theo hẹn. |
+| | Thu ngân và chốt ca | Nhận ca, thu tiền mặt hoặc ghi nhận chuyển khoản, theo dõi công nợ, in hóa đơn và xuất bảng kê Excel cuối ca. |
+| **Huỳnh Quốc Thắng** | Đăng nhập và phân quyền | Xác thực tài khoản, quản lý phiên đăng nhập, hiển thị menu và kiểm tra quyền theo vai trò. |
+| | Hàng chờ và khám bệnh | Mời bệnh nhân vào khám, xem tiền sử dị ứng, ghi nhận triệu chứng, kết quả khám và chẩn đoán. |
+| | Chỉ định dịch vụ và kê đơn thuốc | Chọn dịch vụ, lập và in đơn thuốc, hoàn tất phiếu khám và chuyển về quầy lễ tân. |
+| **Phan Chí Thanh** | Sơ đồ răng FDI và điều trị từng răng | Chọn vị trí răng, ghi nhận tình trạng, gắn thủ thuật và cập nhật tiến trình từng răng. |
+| | Kế hoạch điều trị và liệu trình nhiều buổi | Lập, sửa kế hoạch, dự toán chi phí và theo dõi các buổi điều trị. |
+| | Lịch sử khám và phiếu y tế | Tra cứu lượt khám đã hoàn tất, xem kết quả, phiếu y tế và lịch làm việc của bác sĩ. |
+| **Nguyễn Tuấn Duy** | Quản lý nhân viên và tài khoản | Quản lý hồ sơ nhân viên, gán chức vụ, cấp tài khoản, đặt lại mật khẩu, khóa và mở khóa tài khoản. |
+| | Danh mục dịch vụ và hàng hóa | Cập nhật dịch vụ, đơn giá, số lượng tồn, mức tồn tối thiểu và lọc hàng cần bổ sung. |
+| | Phân ca, giám sát thu ngân và báo cáo | Xếp lịch làm việc, theo dõi hóa đơn và kết quả chốt ca, xem thống kê thu chi, lượt khám, tần suất dịch vụ và xuất báo cáo CSV. |
+
+Thắng phụ trách trình bày kiến trúc ba lớp GUI–BUS–DAO và kết nối SQL Server.
 
 ---
 
@@ -39,10 +49,7 @@ Dev_Proj/
 │   ├── run.bat                       # Chạy nhanh 1 cửa sổ ứng dụng
 │   ├── mo_3_dang_nhap.bat            # Mở sẵn 3 cửa sổ đăng nhập để demo song song 3 vai trò
 │   ├── DATA/
-│   │   ├── 034_CAI_DAT_NHA_KHOA_MOT_LAN.sql   # Tạo DB N15_PTUD_DB đầy đủ schema + dữ liệu mẫu
-│   │   ├── 038_NHAT_KY_NGHIEP_VU.sql          # Bảng NhatKyNghiepVu đối soát thay ca/hủy chờ/chốt thay
-│   │   ├── 039_BO_SUNG_DEMO_SACH.sql          # Bổ sung dữ liệu demo sạch cho các ca kiểm thử
-│   │   └── 040_LIEU_TRINH_CONG_NO.sql         # Liên kết maKeHoach trên DongDieuTri + gói Niềng răng/Implant
+│   │   └── 034_CAI_DAT_NHA_KHOA_MOT_LAN.sql   # File SQL duy nhất: tạo/nâng cấp DB N15_PTUD_DB đầy đủ schema 042 + dữ liệu mẫu
 │   ├── src/
 │   │   ├── main/App.java             # Điểm khởi chạy ứng dụng JavaFX
 │   │   ├── entity/                   # Các lớp thực thể OOP (HoaDon, ChiTietHoaDon, PhieuKham, BenhNhan...)
@@ -67,8 +74,7 @@ Dev_Proj/
 
 ### Các bước thiết lập
 1. **Khởi tạo cơ sở dữ liệu**:
-   - Mở SQL Server Management Studio (SSMS) và chạy toàn bộ file `SourceCode/DATA/034_CAI_DAT_NHA_KHOA_MOT_LAN.sql` để tạo database `N15_PTUD_DB` cùng dữ liệu mẫu.
-   - Chạy bổ sung (nếu cài từ bản 034 cũ): `038_NHAT_KY_NGHIEP_VU.sql`, `039_BO_SUNG_DEMO_SACH.sql`, `040_LIEU_TRINH_CONG_NO.sql` trên database `N15_PTUD_DB`.
+   - Mở SQL Server Management Studio (SSMS) và chạy toàn bộ **1 file duy nhất** `SourceCode/DATA/034_CAI_DAT_NHA_KHOA_MOT_LAN.sql` (bấm **F5**) để tự động tạo mới hoặc nâng cấp database `N15_PTUD_DB` đầy đủ lược đồ và dữ liệu mẫu bản 042.
 2. **Cấu hình kết nối DB**:
    - Copy `SourceCode/src/db.properties.example` thành `SourceCode/src/db.properties`.
    - Điền đúng chuỗi kết nối `db.url`, `db.user`, `db.password` của máy local.
