@@ -1,100 +1,114 @@
-# Phòng khám nha khoa — Nhóm 15
+# Hệ thống quản lý Phòng khám Nha khoa Sài Gòn - Nhóm 15
 
-Nhánh làm việc: **Duy_Tao_Moi**. **Java 21 · Swing · OOP**.
+Ứng dụng desktop quản lý phòng khám nha khoa xây dựng bằng **Java 21**, **JavaFX 21**, **Maven** và **SQL Server**, theo kiến trúc phân lớp OOP (`gui` -> `bus` -> `dao`, dùng chung `entity`, `connectDB`, `util`).
 
-Phiên bản hiện tại đã có đăng nhập, kiểm tra quyền, khung điều hướng, tổng quan, nhân viên, tài khoản, dịch vụ, hàng hóa và báo cáo/CSV. Phân công dưới đây xác định người phụ trách tiếp tục phát triển; không có nghĩa tất cả chức năng của cả nhóm đã được triển khai.
-
-## Tích hợp Thanh và Huy — 09/11/2026
-
-Đã tích hợp điều phối/tra cứu/phân quyền của Thanh (`master`) và lễ tân của Huy (`dev/letan_dinhhuy`) vào cấu trúc hiện tại. Giữ package ngắn, các DAO riêng của Duy và chế độ SQL Server.
-
-Database hiện tại cần chạy lần lượt `DATA/schema/040_le_tan.sql`, `DATA/schema/040_thanh_dieu_phoi.sql`, `DATA/schema/050_tich_hop_thanh_huy.sql` trước khi dùng chức năng mới. Các migration chưa được chạy tự động. Xem [biên bản tích hợp và kiểm thử](TaiLieu/MERGE_THANH_HUY.md).
+---
 
 ## Phân công nhiệm vụ 4 thành viên
 
-Cập nhật ngày **08/11/2026**: chuyển phần **phân quyền từ Duy sang Thanh**. Duy tiếp tục phụ trách đăng nhập. **Bỏ nhiệm vụ thiết kế, viết và quản lý SQL schema/migration khỏi phân công cả nhóm.**
+| Thành viên | Nhóm chức năng | Công việc phụ trách |
+|---|---|---|
+| **Hoàng Đình Huy** | Hồ sơ bệnh nhân và tiếp nhận | Tra cứu, thêm, sửa hồ sơ, ghi nhận dị ứng, chọn bác sĩ trực và cấp số thứ tự theo phòng. |
+| | Quản lý lịch hẹn | Đặt lịch, cập nhật trạng thái và tiếp nhận bệnh nhân theo hẹn. |
+| | Thu ngân và chốt ca | Nhận ca, thu tiền mặt hoặc ghi nhận chuyển khoản, theo dõi công nợ, in hóa đơn và xuất bảng kê Excel cuối ca. |
+| **Huỳnh Quốc Thắng** | Đăng nhập và phân quyền | Xác thực tài khoản, quản lý phiên đăng nhập, hiển thị menu và kiểm tra quyền theo vai trò. |
+| | Hàng chờ và khám bệnh | Mời bệnh nhân vào khám, xem tiền sử dị ứng, ghi nhận triệu chứng, kết quả khám và chẩn đoán. |
+| | Chỉ định dịch vụ và kê đơn thuốc | Chọn dịch vụ, lập và in đơn thuốc, hoàn tất phiếu khám và chuyển về quầy lễ tân. |
+| **Phan Chí Thanh** | Sơ đồ răng FDI và điều trị từng răng | Chọn vị trí răng, ghi nhận tình trạng, gắn thủ thuật và cập nhật tiến trình từng răng. |
+| | Kế hoạch điều trị và liệu trình nhiều buổi | Lập, sửa kế hoạch, dự toán chi phí và theo dõi các buổi điều trị. |
+| | Lịch sử khám và phiếu y tế | Tra cứu lượt khám đã hoàn tất, xem kết quả, phiếu y tế và lịch làm việc của bác sĩ. |
+| **Nguyễn Tuấn Duy** | Quản lý nhân viên và tài khoản | Quản lý hồ sơ nhân viên, gán chức vụ, cấp tài khoản, đặt lại mật khẩu, khóa và mở khóa tài khoản. |
+| | Danh mục dịch vụ và hàng hóa | Cập nhật dịch vụ, đơn giá, số lượng tồn, mức tồn tối thiểu và lọc hàng cần bổ sung. |
+| | Phân ca, giám sát thu ngân và báo cáo | Xếp lịch làm việc, theo dõi hóa đơn và kết quả chốt ca, xem thống kê thu chi, lượt khám, tần suất dịch vụ và xuất báo cáo CSV. |
 
-| Thành viên | Phạm vi phụ trách |
-|---|---|
-| **Nguyễn Tuấn Duy** | Khung ứng dụng, màn hình chính/tổng quan, đăng nhập và đăng xuất (phần xác thực UC001); quản lý nhân viên và tài khoản (UC010); danh mục dịch vụ (UC007); hàng hóa/tồn kho; báo cáo lượt khám và xuất CSV (UC008). |
-| **Hoàng Đình Huy** | Luồng lễ tân: quản lý hồ sơ bệnh nhân (UC002), thu phí khám (UC005), tiếp nhận/lập phiếu khám, cấp số thứ tự và in phiếu (UC003); thanh toán dịch vụ cuối lượt. |
-| **Huỳnh Quốc Thắng** | Luồng bác sĩ (UC004): nhận danh sách khám, xem tiền sử/hồ sơ bệnh án, ghi chẩn đoán, chỉ định dịch vụ, cấp thuốc, lưu kết quả, hoàn tất lượt khám và xem lịch sử khám. |
-| **Phan Chí Thanh** | **Phân quyền**: quy định quyền theo vai trò, kiểm tra quyền tại BUS, phối hợp hiển thị menu/chức năng theo quyền; hàng chờ, gọi số và xác nhận vào khám (UC009); bật/tắt phòng nhận bệnh; tra cứu hồ sơ bệnh nhân (UC006); bộ đếm cấp mã/STT dùng chung. |
+Thắng phụ trách trình bày kiến trúc ba lớp GUI–BUS–DAO và kết nối SQL Server.
 
-### Ranh giới đăng nhập, tài khoản và phân quyền
+---
 
-- **Duy:** xác thực mã tài khoản/mật khẩu, kiểm tra tài khoản bị khóa hoặc nhân viên nghỉ việc, tạo/hủy phiên đăng nhập; thêm/cập nhật nhân viên, tạo và khóa/mở tài khoản.
-- **Thanh:** xác định mỗi vai trò được thực hiện chức năng nào, chặn thao tác không đủ quyền tại BUS và phối hợp với khung giao diện của Duy để hiển thị menu tương ứng.
-- **UC006 tra cứu hồ sơ thuộc Thanh**, không thuộc Huy. Thanh sử dụng dữ liệu bệnh nhân và phiếu khám do luồng của Huy cung cấp.
+## Các tính năng chính
 
-Mỗi thành viên phụ trách GUI → BUS → DAO, kiểm thử và tài liệu cho phần việc của mình. Không giao đầu việc SQL schema/migration cho thành viên nào.
+- **Phân quyền theo vai trò (`QUAN_LY`, `LE_TAN`, `BAC_SI`)**: kiểm tra quyền tại cả giao diện lẫn tầng BUS (`QuyenUtil.kiemTraQuyen`), mật khẩu lưu dạng băm trong bảng `TaiKhoan`. Sau khi đăng nhập, mỗi vai trò mở thẳng màn hình làm việc chính (`Quản lý` -> Thu chi & thống kê, `Lễ tân` -> Hồ sơ bệnh nhân, `Bác sĩ` -> Khám và điều trị).
+- **Không load-all dữ liệu**: các màn hình tra cứu (`Hồ sơ bệnh nhân`, tab `Đã thanh toán`, `Lịch sử khám`, `Quản lý dịch vụ`, `Quản lý hàng hóa`) mặc định trống và chỉ truy vấn SQL khi nhập từ khóa hoặc chọn bộ lọc; màn `Quản lý nhân viên` có phân trang 20/50/100 dòng.
+- **Lịch trực linh hoạt theo bác sĩ và phòng**: Quản lý phân ca làm việc theo ngày/ca/phòng, hỗ trợ **Thay ca đột xuất** trong 1 transaction (tự chuyển phiếu chờ/đang khám giữ nguyên STT, cập nhật lịch hẹn và ghi `NhatKyNghiepVu`).
+- **Kiểm tra lịch trống thông minh**: chặn đặt lịch giờ quá khứ, trước 07:00, trùng bác sĩ hoặc trùng khung giờ của cùng bệnh nhân; tự gợi ý bác sĩ khác đang rảnh hoặc khung giờ gần nhất kèm thời gian chờ.
+- **Điều trị chi tiết theo từng răng (Sơ đồ răng FDI)**: gắn từng răng với tình trạng, thủ thuật và đơn giá riêng (không gom chung số lượng), lưu lịch sử tiến trình theo ngày.
+- **Thanh toán 1 lần & công nợ liệu trình nhiều buổi**:
+  - Thủ thuật đã **Hoàn thành** (`XONG`) bắt buộc thanh toán đủ 100%.
+  - Liệu trình nhiều buổi ở trạng thái **Đang điều trị** (`DANG`, ví dụ Niềng răng trọn gói, Implant 2 giai đoạn) phát hành 1 hóa đơn theo `maKeHoach`, cho phép đặt cọc / thu theo đợt tại tab **Còn nợ**; các buổi tái khám tiếp theo kéo lại kế hoạch cũ sẽ không lập hóa đơn trùng.
+  - Tính tổng tiền bằng phương thức dẫn xuất `getTongTien()` của `entity.HoaDon` (chỉ đọc, không có setter).
 
-## Chạy với SQL Server
+---
 
-Ứng dụng chỉ sử dụng database thật, không còn chế độ `--demo`.
-
-1. Chuẩn bị database có schema tương thích. Với database mới riêng cho phần Duy, chạy `DATA/schema/001_fresh_database.sql` trong SSMS. Script này tạo/chọn `N15_DUY_DB`; không chạy lại trên database đã có bảng.
-2. Sao chép `src/main/resources/db.properties.example` thành `db.properties` tại thư mục gốc, điền địa chỉ SQL Server và tài khoản kết nối.
-3. Chạy `./run.ps1`, đăng nhập bằng tài khoản đã có trong database.
-
-Database cũ: xem `DATA/schema/020_duy_upgrade.sql` và `030_account_ids.sql` trước khi nâng cấp. Dữ liệu mẫu SQL chỉ dành cho database thử nghiệm; hướng dẫn nạp và cảnh báo reset ở [TaiLieu/DU_LIEU_MAU.md](TaiLieu/DU_LIEU_MAU.md).
-
-`run.ps1` dùng cache Maven tại `$env:USERPROFILE\.m2\repository`. Có thể chạy bằng Maven:
-
-```powershell
-mvn "-Dmaven.repo.local=$env:USERPROFILE\.m2\repository" compile exec:java
-```
-
-## Kiến trúc OOP
-
-Mã nguồn đặt trực tiếp dưới `src/main`, dùng package ngắn theo tầng:
+## Cấu trúc thư mục
 
 ```text
-src/main/
-├── UngDung.java
-├── gui/
-├── bus/
-├── dao/
-├── entity/
-├── connect/
-├── util/
-└── resources/
+Dev_Proj/
+├── README.md
+├── SourceCode/
+│   ├── pom.xml                       # Cấu hình Maven (Java 21, JavaFX 21, MSSQL JDBC, ZXing)
+│   ├── run.bat                       # Chạy nhanh 1 cửa sổ ứng dụng
+│   ├── mo_3_dang_nhap.bat            # Mở sẵn 3 cửa sổ đăng nhập để demo song song 3 vai trò
+│   ├── DATA/
+│   │   └── 034_CAI_DAT_NHA_KHOA_MOT_LAN.sql   # File SQL duy nhất: tạo/nâng cấp DB N15_PTUD_DB đầy đủ schema 042 + dữ liệu mẫu
+│   ├── src/
+│   │   ├── main/App.java             # Điểm khởi chạy ứng dụng JavaFX
+│   │   ├── entity/                   # Các lớp thực thể OOP (HoaDon, ChiTietHoaDon, PhieuKham, BenhNhan...)
+│   │   ├── dao/                      # Truy vấn SQL Server (JDBC)
+│   │   ├── bus/                      # Nghiệp vụ & transaction (SoThu_BUS, KhamBenh_BUS, DieuHanh_BUS...)
+│   │   ├── gui/                      # Giao diện JavaFX (FXML, Controller, View, ungdung.css)
+│   │   ├── connectDB/                # Kết nối SQL Server đọc từ db.properties
+│   │   ├── util/                     # Phân quyền, định dạng, validate, xuất Excel
+│   │   └── db.properties.example     # File cấu hình kết nối mẫu
+│   └── test/                         # Các lớp kiểm thử tích hợp & kiểm thử giao diện JavaFX
+└── TaiLieu/                          # Tài liệu nghiệp vụ và kịch bản kiểm thử
 ```
 
-Ví dụ: `package dao;`, `import bus.DangNhapBUS;`. Lớp chạy chính là `UngDung`; cấu trúc kiểm thử tương ứng nằm dưới `src/test`. Maven đã cấu hình hai thư mục nguồn này, tách `resources` khỏi phần biên dịch Java.
+---
 
-```text
-UngDung: khởi tạo từng DAO bằng KetNoiCSDL, truyền vào BUS tương ứng
-GUI đăng nhập → DangNhapBUS → DangNhapDAO
-GUI nhân viên → NhanVienBUS → NhanVienDAO
-GUI tài khoản → TaiKhoanBUS → TaiKhoanDAO
-GUI dịch vụ   → DichVuBUS   → DichVuDAO
-GUI hàng hóa  → HangHoaBUS  → HangHoaDAO
-GUI báo cáo   → BaoCaoBUS   → BaoCaoDAO
-```
+## Hướng dẫn cài đặt và chạy
 
-Mỗi DAO chứa SQL của luồng mình; `JdbcDAO` chỉ chia sẻ hạ tầng JDBC. `QuanLyPhienDangNhap` dùng `DangNhapDAO` để kiểm tra lại tài khoản/nhân viên. Thư mục DAO của ứng dụng chỉ có 6 DAO chức năng, `JdbcDAO` và `NgoaiLeTruyCapDuLieu`. Các lớp giả lập và bộ khởi tạo kiểm thử chỉ nằm trong `src/test`, không được đóng gói vào ứng dụng.
+### Yêu cầu môi trường
+- **JDK 21**
+- **Apache Maven 3.9+**
+- **Microsoft SQL Server** (2019 / 2022 Express hoặc Developer, bật TCP/IP cổng `1433`)
 
-Chỉ giữ 9 entity/enum/record cần cho Duy: NhanVien, TaiKhoan, ChucVu, PhienDangNhap, DichVu, TrangThaiTaiKhoan, TrangThaiDichVu, HangHoa, DuLieuBaoCao. Đã bỏ 10 entity ngoài phạm vi. Phiên đăng nhập không dùng biến static. GUI không chứa SQL. Mỗi tác vụ IO chạy trên SwingWorker; BUS kiểm tra dữ liệu/quyền; DAO dùng PreparedStatement, transaction và đóng tài nguyên.
+### Các bước thiết lập
+1. **Khởi tạo cơ sở dữ liệu**:
+   - Mở SQL Server Management Studio (SSMS) và chạy toàn bộ **1 file duy nhất** `SourceCode/DATA/034_CAI_DAT_NHA_KHOA_MOT_LAN.sql` (bấm **F5**) để tự động tạo mới hoặc nâng cấp database `N15_PTUD_DB` đầy đủ lược đồ và dữ liệu mẫu bản 042.
+2. **Cấu hình kết nối DB**:
+   - Copy `SourceCode/src/db.properties.example` thành `SourceCode/src/db.properties`.
+   - Điền đúng chuỗi kết nối `db.url`, `db.user`, `db.password` của máy local.
+3. **Biên dịch và chạy ứng dụng**:
+   ```bash
+   cd SourceCode
+   mvn compile
+   mvn javafx:run
+   ```
+   Hoặc chạy trực tiếp `SourceCode/run.bat` (1 cửa sổ) / `SourceCode/mo_3_dang_nhap.bat` (mở 3 cửa sổ đăng nhập riêng biệt để demo đồng thời Quản lý, Lễ tân và Bác sĩ).
+
+---
+
+## Tài khoản demo
+
+Mật khẩu mặc định của các tài khoản demo trong `N15_PTUD_DB`: `123456`
+
+| Vai trò | Tên đăng nhập | Họ tên |
+|---|---|---|
+| Quản lý | `NV0007` | Nguyễn Tuấn Duy |
+| Lễ tân | `NV0001` | Hoàng Đình Huy |
+| Lễ tân | `NV0004` | Phạm Thu Hà |
+| Bác sĩ | `NV0002` | Huỳnh Quốc Thắng |
+| Bác sĩ | `NV0003` | Lê Minh Châu |
+| Bác sĩ | `NV0009` | Nguyễn Thị Minh Anh |
+| Bác sĩ | `NV0010` | Trần Quang Khải |
+
+---
 
 ## Kiểm thử
 
-```powershell
-mvn test
-```
-
-Nếu Maven đang trỏ sai cache:
-
-```powershell
-mvn "-Dmaven.repo.local=$env:USERPROFILE\.m2\repository" test
-```
-
-Bộ test nghiệp vụ và Swing dùng dữ liệu giả lập trong `src/test`. Test SQL thật chỉ chạy khi truyền `-Dduy.jdbc.config=<file>` và chỉ chấp nhận database `N15_DUY_TEST_*`; khi chưa có cấu hình, test này được bỏ qua.
-
-Chi tiết luồng, cách áp dụng OOP và kịch bản nghiệm thu: [TaiLieu/DUY_SWING_OOP.md](TaiLieu/DUY_SWING_OOP.md).
-
-## Mã tài khoản tự sinh
-
-Khi tạo tài khoản, chỉ chọn nhân viên và nhập mật khẩu. Hệ thống cấp mã theo dạng TKyyMMddNNNN trong cùng transaction với INSERT, kiểm tra trùng và trả mã về giao diện. Ô mã chỉ đọc; không có tên đăng nhập tự đặt. Đăng nhập bằng mã TK được cấp. Seed SQL kiểm thử cấp mã từ bộ đếm với ngày mô phỏng 01/01/2026.
-
-Bộ dữ liệu kiểm thử và seed SQL dùng chung nguồn `src/test/resources/demo/dataset.tsv`. Xem [danh sách tài khoản và kết quả tìm kiếm mẫu](TaiLieu/DU_LIEU_MAU.md).
+Thư mục `SourceCode/test/` chứa các bộ kiểm thử tích hợp và kiểm thử giao diện JavaFX (luôn chạy trên database tạm cô lập có tiền tố `N15_Plan_Test_037_`, không ghi vào database chính):
+- `NangCapNghiepVuIT`: kiểm thử tiếp nhận tự xác định phòng, thay ca 1 transaction, chặn khám quá khứ, khóa thu 100% thủ thuật hoàn thành, thu theo đợt liệu trình 3 buổi không lập trùng hóa đơn, hủy lượt chờ, chặn trùng lịch bệnh nhân và quản lý chốt ca thay.
+- `DieuTriLienThongIT`: kiểm thử đơn giá riêng từng răng, lưu nháp, tiến trình append-only, đơn thuốc, kế hoạch nhiều lượt và gợi ý lịch trống.
+- `NghiepVuHaiCaIT`: kiểm thử thu tiền nhiều đợt qua 2 ca thu ngân và đối chiếu thu chi.
+- `NhanSuTimKiemIT`: kiểm thử quản lý nhân sự/tài khoản, phân quyền và tra cứu không load-all.
+- `gui.LeTanGiaoDienIT`, `gui.DieuTriGiaoDienIT`, `gui.NhanSuGiaoDienIT`: kiểm thử luồng giao diện JavaFX thực tế cho 3 vai trò.
