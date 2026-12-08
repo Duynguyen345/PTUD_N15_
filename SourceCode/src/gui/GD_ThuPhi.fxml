@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Điểm mở màn hình thanh toán từ chức năng thu phí. -->
+<?import gui.ThanhToanView?>
+<ThanhToanView xmlns:fx="http://javafx.com/fxml/1"/>

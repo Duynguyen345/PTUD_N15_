@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mở màn hình nhận ca, đối chiếu tiền thu và bàn giao ca. -->
+<?import gui.ChotCaView?>
+<ChotCaView xmlns:fx="http://javafx.com/fxml/1"/>

@@ -1,3 +1,4 @@
+-- Nâng cấp lược đồ quản lý để lưu mật khẩu băm, bộ đếm mã và hàng hóa.
 -- Chon database dich trong SSMS (N15_DUY_DB neu cai moi).
 -- Khong DROP/TRUNCATE du lieu. Chay sau 001_fresh_database.sql.
 SET XACT_ABORT ON;

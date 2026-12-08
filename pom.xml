@@ -8,6 +8,7 @@
     <version>1.0.0</version>
     <name>Nha khoa - Swing JDBC</name>
     <properties>
+        <build.output>target</build.output>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
@@ -25,23 +26,35 @@
         </dependency>
     </dependencies>
     <build>
+        <directory>${build.output}</directory>
+        <!-- Maven dùng hai cây nguồn riêng cho ứng dụng Swing và các lớp kiểm thử. -->
+        <sourceDirectory>src/main</sourceDirectory>
+        <testSourceDirectory>src/test</testSourceDirectory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.4</version>
+                <version>3.5.6</version>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
+                <configuration>
+                    <excludes>
+                        <exclude>resources/**</exclude>
+                    </excludes>
+                    <testExcludes>
+                        <testExclude>resources/**</testExclude>
+                    </testExcludes>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>vn.nhom15.nhakhoa.UngDung</mainClass>
+                    <mainClass>UngDung</mainClass>
                 </configuration>
             </plugin>
         </plugins>

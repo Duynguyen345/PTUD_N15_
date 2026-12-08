@@ -1,3 +1,4 @@
+-- Cấp mã tài khoản cho dữ liệu cũ và giữ bảng đối chiếu giữa tên đăng nhập cũ với mã mới.
 -- DATABASE CU: chay 020 truoc, chon dung database trong SSMS.
 -- Doi cot tenDangNhap thanh maTaiKhoan va cap ma cho tai khoan cu.
 -- Khong thay mat khau, nhan vien hoac trang thai. Luu bang doi ma duoc tra ve.

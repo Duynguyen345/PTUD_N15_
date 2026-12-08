@@ -2,23 +2,39 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 
-/** Run from project root: java DATA/GenerateDemoSeed.java. Does not connect to SQL. */
+/** Sinh kịch bản SQL từ bộ dữ liệu TSV dùng chung với kiểm thử. */
 public final class GenerateDemoSeed {
+    /** Bộ đệm nội dung kịch bản SQL. */
     private final StringBuilder sql = new StringBuilder();
+    /** Các dòng TSV theo nhóm dữ liệu dùng để sinh SQL. */
     private final Map<String, List<String[]>> groups = new LinkedHashMap<>();
 
+    /**
+     * Sinh kịch bản SQL từ dữ liệu mẫu của dự án.
+     * @param args tham số dòng lệnh
+     */
     public static void main(String[] args) throws Exception {
         new GenerateDemoSeed().generate();
     }
 
+    /**
+     * Bao giá trị văn bản trong chuỗi Unicode của SQL Server.
+     * @param value giá trị cần xử lý
+     * @return chuỗi Unicode đã thoát dấu nháy đơn để dùng trong SQL
+     */
     private String text(String value) {
         return "N'" + value.replace("'", "''") + "'";
     }
 
+    /**
+     * Nối một câu lệnh vào kịch bản SQL đang sinh.
+     * @param value giá trị cần xử lý
+     */
     private void line(String value) {
         sql.append(value).append('\n');
     }
 
+    /** Đọc các dòng TSV và ghi kịch bản nạp dữ liệu mẫu. */
     private void generate() throws Exception {
         for (String kind : List.of("NV", "TK", "DV", "HH", "PK"))
             groups.put(kind, new ArrayList<>());
@@ -65,17 +81,17 @@ public final class GenerateDemoSeed {
                     + text(r[2]) + "," + text(r[1]) + ");");
         }
         for (String[] r : groups.get("DV"))
-            line("INSERT INTO dbo.DichVu VALUES(" + String.join(",", text(r[1]), text(r[2]), r[3], text(r[4]))
+            line("INSERT INTO dbo.DichVu(maDichVu,tenDichVu,donGiaNiemYet,trangThai) VALUES(" + String.join(",", text(r[1]), text(r[2]), r[3], text(r[4]))
                     + ");");
         for (String[] r : groups.get("HH"))
-            line("INSERT INTO dbo.HangHoa VALUES("
+            line("INSERT INTO dbo.HangHoa(maHangHoa,tenHangHoa,donViTinh,soLuongTon,mucTonToiThieu) VALUES("
                     + String.join(",", text(r[1]), text(r[2]), text(r[3]), r[4], r[5]) + ");");
         for (String[] r : groups.get("PK")) {
             line("INSERT INTO dbo.PhieuKham(maPhieuKham,ngayKham,trangThai,maNhanVien) VALUES(" + String.join(
                     ",", text(r[1]), "DATEADD(day,-" + Integer.parseInt(r[2]) + ",CAST(GETDATE() AS date))",
                     text(r[3]), text(r[4])) + ");");
             for (String service : r[5].split(","))
-                line("INSERT INTO dbo.ChiDinhDichVu VALUES(" + text(r[1]) + "," + text(service) + ");");
+                line("INSERT INTO dbo.ChiDinhDichVu(maPhieuKham,maDichVu) VALUES(" + text(r[1]) + "," + text(service) + ");");
         }
         for (String kind : List.of("NV", "DV", "HH")) {
             int cut = kind.equals("DV") ? 2 : 8;

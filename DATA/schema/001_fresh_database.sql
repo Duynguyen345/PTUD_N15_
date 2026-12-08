@@ -1,4 +1,4 @@
-﻿-- Khoi tao MOT LAN tren database MOI; chi giu pham vi Duy.
+﻿-- Tạo cơ sở dữ liệu N15_DUY_DB và các bảng quản lý ban đầu trên máy mới.
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
 GO

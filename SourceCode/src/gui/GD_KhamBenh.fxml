@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bố trí hàng chờ, phiếu đang khám, điều trị và đơn thuốc của bác sĩ. -->
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<BorderPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="gui.GD_KhamBenh_Controller" styleClass="doctor-workspace">
+ <top><VBox spacing="8" styleClass="doctor-patient-header">
+  <HBox alignment="CENTER_LEFT" spacing="14"><Button text="☰ Bệnh nhân" onAction="#doiDanhSach"/><Label fx:id="lb_bn" styleClass="doctor-patient-name" HBox.hgrow="ALWAYS"/><Region HBox.hgrow="ALWAYS"/><Label fx:id="lb_trangThai" styleClass="doctor-badge"/></HBox>
+  <Label fx:id="lb_thongTin" wrapText="true"/>
+ </VBox></top>
+ <center><BorderPane fx:id="pn_noiDung">
+  <left><VBox fx:id="pn_danhSach" spacing="12" prefWidth="380" minWidth="340" styleClass="doctor-queue">
+   <Label text="DANH SÁCH KHÁM" styleClass="doctor-section"/>
+   <HBox spacing="6"><DatePicker fx:id="dp_ngay" maxWidth="Infinity" HBox.hgrow="ALWAYS"/><Button text="Tải lại" onAction="#taiLai" minWidth="-Infinity"/></HBox>
+   <Label fx:id="lb_hangCho" wrapText="true" styleClass="doctor-help"/>
+   <TableView fx:id="table_danhSach" VBox.vgrow="ALWAYS"/>
+   <Button fx:id="btn_batDau" text="Mời bệnh nhân vào khám" onAction="#batDauKham" styleClass="doctor-primary" maxWidth="Infinity"/>
+  </VBox></left>
+  <center><BorderPane fx:id="pn_chiTiet">
+   <center><TabPane tabClosingPolicy="UNAVAILABLE" styleClass="doctor-tabs">
+    <Tab text="Chẩn đoán và điều trị"><ScrollPane fitToWidth="true"><content><VBox spacing="16" styleClass="doctor-content">
+     <HBox spacing="12" alignment="CENTER_LEFT"><Label fx:id="lb_diUng" styleClass="allergy-info" wrapText="true" HBox.hgrow="ALWAYS"/><Region HBox.hgrow="ALWAYS"/><Button fx:id="btn_thongTin" text="Thông tin khám" onAction="#thongTinKham"/></HBox>
+     <VBox fx:id="pn_dieuTri"/>
+     <Label text="LỜI DẶN" styleClass="doctor-section"/><TextArea fx:id="ta_danDo" prefRowCount="2" wrapText="true" promptText="Lời dặn bổ sung (nếu có)"/>
+     <HBox alignment="CENTER_RIGHT"><Button fx:id="btn_lichHen" text="Đặt lịch tái khám" onAction="#datLich" styleClass="doctor-primary"/></HBox>
+    </VBox></content></ScrollPane></Tab>
+    <Tab text="Đơn thuốc"><VBox spacing="16" styleClass="doctor-content">
+     <HBox alignment="CENTER_LEFT" spacing="8"><Label text="DANH SÁCH ĐƠN THUỐC" styleClass="doctor-section"/><Region HBox.hgrow="ALWAYS"/><Button fx:id="btn_inDon" text="In đơn thuốc" onAction="#inDonHienTai"/><Button fx:id="btn_donThuoc" text="+ Thêm / kê đơn lượt này" onAction="#suaDonThuoc" styleClass="doctor-primary"/></HBox>
+     <Label text="Đơn cấp cho bệnh nhân mua thuốc bên ngoài. Có thể dùng đơn đã lưu làm mẫu." wrapText="true" styleClass="doctor-help"/>
+     <TableView fx:id="table_donThuoc" VBox.vgrow="ALWAYS"/>
+     <HBox alignment="CENTER_RIGHT" spacing="8"><Button text="Trang trước" onAction="#donThuocTruoc"/><Button text="Trang tiếp" onAction="#donThuocSau"/></HBox>
+    </VBox></Tab>
+   </TabPane></center>
+   <bottom><HBox spacing="12" alignment="CENTER_RIGHT" styleClass="doctor-footer">
+    <Label fx:id="lb_daLuu" wrapText="true"/><Region HBox.hgrow="ALWAYS"/>
+    <Button fx:id="btn_inPhieu" text="In phiếu khám" onAction="#inPhieuKham"/>
+    <Button fx:id="btn_hoanTat" text="Hoàn tất &amp; chuyển lễ tân" onAction="#hoanTat" styleClass="btn-success"/>
+   </HBox></bottom>
+  </BorderPane></center>
+ </BorderPane></center>
+</BorderPane>

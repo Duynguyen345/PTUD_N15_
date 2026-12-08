@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nạp màn hình quản lý hồ sơ nhân viên và cấp tài khoản. -->
+<?import gui.NhanVienView?>
+<NhanVienView xmlns:fx="http://javafx.com/fxml/1"/>

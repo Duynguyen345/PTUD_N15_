@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Khung cửa sổ chính chứa thông tin phiên, menu theo vai trò và vùng nạp màn hình. -->
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.shape.SVGPath?>
+<BorderPane fx:id="rootPane" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="gui.GD_Chinh_Controller" prefWidth="1280" prefHeight="760" styleClass="app-shell">
+    <top>
+        <HBox styleClass="header" spacing="12">
+            <ImageView fitWidth="44" fitHeight="44" preserveRatio="true">
+                <image><Image url="@../pic/logo_glow.png"/></image>
+            </ImageView>
+            <VBox spacing="0" alignment="CENTER_LEFT">
+                <Label text="NHA KHOA SÀI GÒN" styleClass="brand-name"/>
+                <Label text="DENTAL CLINIC" styleClass="brand-sub"/>
+            </VBox>
+            <Label fx:id="lb_roleBanner" styleClass="actor-banner-pill" text="—"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <HBox styleClass="user-chip" spacing="10" alignment="CENTER_LEFT">
+                <Label fx:id="lb_avatar" styleClass="avatar" text="?"/>
+                <VBox spacing="1" alignment="CENTER_LEFT">
+                    <Label fx:id="lb_chipTen" styleClass="chip-name"/>
+                    <Label fx:id="lb_chipVaiTro" styleClass="chip-role"/>
+                </VBox>
+            </HBox>
+            <Button onAction="#dongUngDung" styleClass="app-close-btn" accessibleText="Đóng ứng dụng">
+                <graphic><SVGPath content="M 12 2 L 12 11 M 5.1 5.1 A 10 10 0 1 0 18.9 5.1" styleClass="power-icon"/></graphic>
+            </Button>
+        </HBox>
+    </top>
+    <left>
+        <VBox styleClass="sidebar" spacing="4">
+            <children>
+                <Label text="CHỨC NĂNG" styleClass="menu-caption"/>
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="menu-scroll">
+                    <content><VBox fx:id="vb_menu" spacing="3"/></content>
+                </ScrollPane>
+                <Button fx:id="btn_dangXuat" text="Đăng xuất" onAction="#dangXuat" styleClass="logout-btn">
+                    <graphic><ImageView fitWidth="18" fitHeight="18" preserveRatio="true"><image><Image url="@../pic/icon_logout.png"/></image></ImageView></graphic>
+                </Button>
+            </children>
+        </VBox>
+    </left>
+    <center>
+        <StackPane fx:id="khungNoiDung" styleClass="content-host"/>
+    </center>
+</BorderPane>

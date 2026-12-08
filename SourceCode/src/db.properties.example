@@ -1,0 +1,12 @@
+# Sao chep file nay thanh db.properties roi sua thong tin may cua minh.
+# File db.properties that KHONG duoc commit (da ghi trong .gitignore).
+
+# Cach 1 (khuyen dung khi chay mvn javafx:run): SQL Server Authentication (sa)
+db.url=jdbc:sqlserver://localhost:1433;databaseName=N15_PTUD_DB;encrypt=true;trustServerCertificate=true
+db.user=sa
+db.password=doi_mat_khau_sa_cua_ban
+
+# Cach 2: Windows Authentication (chi dung khi da dat mssql-jdbc_auth-*.dll trong PATH / .tools/sqljdbc_auth)
+# db.url=jdbc:sqlserver://localhost:1433;databaseName=N15_PTUD_DB;encrypt=true;trustServerCertificate=true;integratedSecurity=true
+# db.user=
+# db.password=
