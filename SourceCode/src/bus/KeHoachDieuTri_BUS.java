@@ -33,12 +33,24 @@ import util.ValidateUtil;
 
 /** Kế hoạch độc lập với trạng thái hoàn tất/thanh toán của từng phiếu. */
 public class KeHoachDieuTri_BUS {
+    /**
+     * @param s phiên đăng nhập của nhân viên
+     * @param benhNhan bệnh nhân
+     * @return danh sách kế hoạch điều trị
+     */
     public static List<KeHoachDieuTri> danhSach(SessionContext s, String benhNhan) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         KhamBenh_BUS.kiemTraBenhNhan(s,benhNhan);
         return KeHoachDieuTri_DAO.layTheoBenhNhan(benhNhan);
     }
 
+    /**
+     * Nạp hạng mục và chi tiết kế hoạch điều trị được chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param benhNhan bệnh nhân
+     * @param ma mã định danh cần xử lý
+     * @return kế hoạch điều trị
+     */
     public static KeHoachDieuTri chiTiet(SessionContext s, String benhNhan, String ma) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         KeHoachDieuTri k = danhSach(s, benhNhan).stream().filter(x -> x.getMaKeHoach().equals(ma)).findFirst()
@@ -48,6 +60,10 @@ public class KeHoachDieuTri_BUS {
         return k;
     }
 
+    /**
+     * Kiểm tra kế hoạch điều trị.
+     * @param k kế hoạch điều trị
+     */
     public static void kiemTra(KeHoachDieuTri k) {
         if (k == null || k.getBenhNhan() == null || k.getBacSi() == null || k.getTrangThai() == null
                 || k.getDongY() == null)
@@ -77,6 +93,13 @@ public class KeHoachDieuTri_BUS {
         }
     }
 
+    /**
+     * Bỏ kế hoạch điều trị khi thỏa các điều kiện nghiệp vụ.
+     * @param s phiên đăng nhập của nhân viên
+     * @param maPhieu mã phiếu khám
+     * @param maKeHoach mã kế hoạch
+     * @param phienBan phiên bản dữ liệu
+     */
     public static void boKeHoach(SessionContext s, String maPhieu, String maKeHoach, int phienBan) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         Connection con = ConnectDB.getInstance().getConnection();
@@ -95,6 +118,7 @@ public class KeHoachDieuTri_BUS {
                 KeHoachDieuTri k = chiTiet(s, pk.getMaBenhNhan(), maKeHoach);
                 if (!s.getMaNhanVien().equals(k.getBacSi().getMaNhanVien()))
                     throw new SecurityException(MaThongBao.TB08);
+                // So sánh phiên bản đã xem trước khi cập nhật kế hoạch.
                 if (k.getPhienBan() != phienBan)
                     throw new IllegalArgumentException(MaThongBao.BS01);
                 if (KeHoachDieuTri_DAO.coLienKetKham(con, maKeHoach))
@@ -114,7 +138,10 @@ public class KeHoachDieuTri_BUS {
         }
     }
 
-    /** Hạng mục là công việc dự kiến, không yêu cầu nhập lại nội dung khám. */
+    /**
+     * Hạng mục là công việc dự kiến, không yêu cầu nhập lại nội dung khám.
+     * @param h hạng mục
+     */
     public static void kiemTraHangMuc(HangMuc h) {
         if (h == null || h.getPhamVi() == null || h.getTrangThai() == null || h.getThuTu() < 1)
             throw new IllegalArgumentException(MaThongBao.BS11);
@@ -146,6 +173,12 @@ public class KeHoachDieuTri_BUS {
         }
     }
 
+    /**
+     * Lưu kế hoạch điều trị.
+     * @param s phiên đăng nhập của nhân viên
+     * @param maPhieu mã phiếu khám
+     * @param k kế hoạch điều trị
+     */
     public static void luu(SessionContext s, String maPhieu, KeHoachDieuTri k) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         kiemTra(k);
@@ -254,7 +287,13 @@ public class KeHoachDieuTri_BUS {
         }
     }
 
-    /** Kiểm tra liên kết trong transaction của lần khám; không tự thay trạng thái kế hoạch. */
+    /**
+     * Kiểm tra liên kết trong transaction của lần khám; không tự thay trạng thái kế hoạch.
+     * @param s phiên đăng nhập của nhân viên
+     * @param con kết nối JDBC đang dùng
+     * @param pk phiếu khám
+     * @param h hạng mục
+     */
     public static void kiemTraLienKet(SessionContext s, Connection con, PhieuKham pk, HangMuc h)
             throws SQLException {
         if (h == null)
@@ -268,6 +307,14 @@ public class KeHoachDieuTri_BUS {
             throw new SecurityException(MaThongBao.TB08);
     }
 
+    /**
+     * Kiểm tra thực hiện.
+     * @param s phiên đăng nhập của nhân viên
+     * @param con kết nối JDBC đang dùng
+     * @param pk phiếu khám
+     * @param g ghi nhận khám
+     * @param lienKetMoi liên kết mới
+     */
     public static void kiemTraThucHien(SessionContext s, Connection con, PhieuKham pk, GhiNhanKham g,
             boolean lienKetMoi) throws SQLException {
         if (g.getHangMuc() == null)
@@ -288,7 +335,12 @@ public class KeHoachDieuTri_BUS {
             throw new IllegalArgumentException(MaThongBao.BS25);
     }
 
-    /** Chỉ đưa hạng mục còn mở của bác sĩ đang khám vào bộ chọn trong dòng khám. */
+    /**
+     * Chỉ đưa hạng mục còn mở của bác sĩ đang khám vào bộ chọn trong dòng khám.
+     * @param s phiên đăng nhập của nhân viên
+     * @param maPhieu mã phiếu khám
+     * @return danh sách hạng mục
+     */
     public static List<HangMuc> hangMucCoTheGhiNhan(SessionContext s, String maPhieu) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         PhieuKham pk = KhamBenh_BUS.layPhieuCuaToi(s, maPhieu);
@@ -300,15 +352,26 @@ public class KeHoachDieuTri_BUS {
                 .filter(h -> !dong(h.getTrangThai())).toList();
     }
 
+    /**
+     * Kiểm tra trạng thái hủy, tạm hoãn hoặc hoàn thành của kế hoạch.
+     * @param t trạng thái
+     * @return true nếu kế hoạch đã hủy, tạm hoãn hoặc hoàn thành
+     */
     private static boolean dong(KeHoachDieuTri.TrangThai t) {
         return t == KeHoachDieuTri.TrangThai.HUY || t == KeHoachDieuTri.TrangThai.TAM_HOAN
                 || t == KeHoachDieuTri.TrangThai.HOAN_THANH;
     }
 
+    /**
+     * Bỏ khoảng trắng thừa và dùng null cho trường không có nội dung.
+     * @param s chuỗi cần xử lý
+     * @return chuỗi sau khi chuẩn hóa
+     */
     private static String chuanHoa(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
+    /** Dùng lớp qua các thành viên tĩnh. */
     private KeHoachDieuTri_BUS() {
     }
 }

@@ -19,7 +19,13 @@ import entity.KeHoachDieuTri;
 import entity.NhanVien;
 import entity.KeHoachDieuTri.HangMuc;
 
+/** Đọc và ghi dữ liệu kế hoạch điều trị trong SQL Server. */
 public class KeHoachDieuTri_DAO {
+    /**
+     * Tra các kế hoạch điều trị đã lập cho bệnh nhân.
+     * @param ma mã định danh cần tra cứu
+     * @return danh sách kế hoạch điều trị
+     */
     public static List<KeHoachDieuTri> layTheoBenhNhan(String ma) {
         List<KeHoachDieuTri> ds = new ArrayList<>();
         String sql = "SELECT k.maKeHoach,k.maBenhNhan,k.maBacSi,n.hoTen,k.tenKeHoach,k.chanDoan,k.mucTieu,k.tuVan,"
@@ -54,6 +60,11 @@ public class KeHoachDieuTri_DAO {
         return ds;
     }
 
+    /**
+     * Khóa bản ghi kế hoạch trước khi cập nhật các hạng mục.
+     * @param con kết nối JDBC đang dùng
+     * @param ma mã định danh cần tra cứu
+     */
     public static void khoa(Connection con, String ma) throws SQLException {
         try (PreparedStatement p = con
                 .prepareStatement("SELECT maKeHoach FROM KeHoachDieuTri WITH (UPDLOCK,HOLDLOCK) WHERE maKeHoach=?")) {
@@ -65,6 +76,11 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Lấy hạng mục.
+     * @param ma mã định danh cần tra cứu
+     * @return danh sách hạng mục
+     */
     public static List<HangMuc> layHangMuc(String ma) {
         List<HangMuc> ds = new ArrayList<>();
         Connection con = ConnectDB.getInstance().getConnection();
@@ -103,6 +119,11 @@ public class KeHoachDieuTri_DAO {
         return ds;
     }
 
+    /**
+     * Kiểm tra cơ sở dữ liệu đã có bảng dự toán dịch vụ.
+     * @param con kết nối JDBC đang dùng
+     * @return true nếu tìm thấy bản ghi phù hợp
+     */
     public static boolean coBangDuToan(Connection con) {
         try (PreparedStatement p = con.prepareStatement("SELECT OBJECT_ID('dbo.DuToanDichVu','U')");
                 ResultSet r = p.executeQuery()) {
@@ -110,6 +131,12 @@ public class KeHoachDieuTri_DAO {
         } catch (SQLException ex) { throw new RuntimeException(MaThongBao.TB09, ex); }
     }
 
+    /**
+     * Tra các dòng dự toán dịch vụ của hạng mục điều trị.
+     * @param con kết nối JDBC đang dùng
+     * @param h hạng mục
+     * @return danh sách dự toán dịch vụ
+     */
     private static List<DuToanDichVu> layDuToan(Connection con, HangMuc h) {
         List<DuToanDichVu> ds = new ArrayList<>();
         String sql = "SELECT dt.maDichVu,dt.soLuong,dt.donGia,dt.donViTinh,d.tenDichVu,d.trangThai,d.phamViApDung"
@@ -131,6 +158,11 @@ public class KeHoachDieuTri_DAO {
         return ds;
     }
 
+    /**
+     * Tra mã kế hoạch chứa hạng mục đã chọn.
+     * @param ma mã định danh cần tra cứu
+     * @return mã kế hoạch theo hạng mục
+     */
     public static String layMaKeHoachTheoHangMuc(String ma) {
         try (PreparedStatement p = ConnectDB.getInstance().getConnection()
                 .prepareStatement("SELECT maKeHoach FROM HangMucDieuTri WHERE maHangMuc=?")) {
@@ -143,6 +175,13 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Lưu kế hoạch điều trị.
+     * @param con kết nối JDBC đang dùng
+     * @param k kế hoạch điều trị
+     * @param id mã định danh cần tra cứu
+     * @param moi dữ liệu sau khi sửa
+     */
     public static void luu(Connection con, KeHoachDieuTri k, String id, boolean moi) throws SQLException {
         String sql = moi
                 ? "INSERT INTO KeHoachDieuTri(maBenhNhan,maBacSi,tenKeHoach,chanDoan,mucTieu,tuVan,lyDoThayDoi,ghiChu,dongY,trangThai,soBuoiDuKien,maKeHoach) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
@@ -167,6 +206,14 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Lưu hạng mục.
+     * @param con kết nối JDBC đang dùng
+     * @param h hạng mục
+     * @param id mã định danh cần tra cứu
+     * @param maKH mã kế hoạch
+     * @param moi dữ liệu sau khi sửa
+     */
     public static void luuHangMuc(Connection con, HangMuc h, String id, String maKH, boolean moi) throws SQLException {
         String sql = moi
                 ? "INSERT INTO HangMucDieuTri(thuTu,phamVi,soRang,viTriKhac,noiDung,ghiChu,trangThai,maDichVu,duToan,maHangMuc,maKeHoach) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
@@ -188,6 +235,12 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Lưu các dịch vụ và chi phí dự kiến của hạng mục.
+     * @param con kết nối JDBC đang dùng
+     * @param h hạng mục
+     * @param ma mã định danh cần tra cứu
+     */
     public static void luuDuToan(Connection con, HangMuc h, String ma) throws SQLException {
         try (PreparedStatement p = con.prepareStatement("DELETE FROM DuToanDichVu WHERE maHangMuc=?")) {
             p.setString(1, ma); p.executeUpdate();
@@ -202,6 +255,15 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Ghi lại thay đổi để tra cứu lịch sử nghiệp vụ.
+     * @param con kết nối JDBC đang dùng
+     * @param ma mã định danh cần tra cứu
+     * @param phieu mã phiếu khám
+     * @param bs mã bác sĩ
+     * @param thaoTac thao tác
+     * @param lyDo lý do
+     */
     public static void ghiNhatKy(Connection con, String ma, String phieu, String bs, String thaoTac, String lyDo)
             throws SQLException {
         String sql = "INSERT INTO NhatKyKeHoach(maKeHoach,maPhieuKham,maNhanVien,thaoTac,lyDo,noiDung) SELECT ?,?,?,?,?,"
@@ -221,6 +283,13 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Tra phiếu đã ghi phí cho hạng mục dịch vụ.
+     * @param con kết nối JDBC đang dùng
+     * @param hangMuc hạng mục
+     * @param dichVu mã dịch vụ
+     * @return mã phiếu đã tính phí cho dịch vụ
+     */
     public static String phieuDaTinhPhi(Connection con, String hangMuc, String dichVu) throws SQLException {
         try (PreparedStatement p = con.prepareStatement(
                 "SELECT maPhieuKham FROM PhiHangMuc WITH (UPDLOCK,HOLDLOCK) WHERE maHangMuc=? AND maDichVu=?")) {
@@ -232,6 +301,11 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Xóa liên kết phí.
+     * @param con kết nối JDBC đang dùng
+     * @param ma mã định danh cần tra cứu
+     */
     public static void xoaLienKetPhi(Connection con, String ma) throws SQLException {
         try (PreparedStatement p = con.prepareStatement("DELETE FROM PhiHangMuc WHERE maPhieuKham=?")) {
             p.setString(1, ma);
@@ -239,6 +313,11 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Lưu liên kết giữa khoản phí và hạng mục điều trị.
+     * @param con kết nối JDBC đang dùng
+     * @param d chỉ định dịch vụ
+     */
     public static void ghiLienKetPhi(Connection con, ChiDinhDichVu d) throws SQLException {
         if (d.getDsHangMuc().isEmpty())
             return;
@@ -254,6 +333,12 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Kiểm tra hạng mục đã có dữ liệu khám liên quan.
+     * @param con kết nối JDBC đang dùng
+     * @param ma mã định danh cần tra cứu
+     * @return true nếu tìm thấy bản ghi phù hợp
+     */
     public static boolean coLienKetKham(Connection con, String ma) throws SQLException {
         String sql = "SELECT TOP 1 h.maHangMuc FROM HangMucDieuTri h WHERE h.maKeHoach=? AND ("
                 + "EXISTS (SELECT 1 FROM GhiNhanKham g WHERE g.maHangMuc=h.maHangMuc) OR "
@@ -267,6 +352,13 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /**
+     * Xóa kế hoạch điều trị.
+     * @param con kết nối JDBC đang dùng
+     * @param ma mã định danh cần tra cứu
+     * @param phienBan phiên bản dữ liệu
+     * @return số bản ghi bị tác động
+     */
     public static int xoa(Connection con, String ma, int phienBan) throws SQLException {
         for (String sql : List.of(
                 "DELETE FROM DuToanDichVu WHERE maHangMuc IN (SELECT maHangMuc FROM HangMucDieuTri WHERE maKeHoach=?)",
@@ -284,6 +376,7 @@ public class KeHoachDieuTri_DAO {
         }
     }
 
+    /** Dùng lớp qua các thành viên tĩnh. */
     private KeHoachDieuTri_DAO() {
     }
 }

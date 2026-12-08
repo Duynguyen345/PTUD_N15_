@@ -28,3 +28,5 @@ Các file tách dưới đây chỉ dùng bảo trì/reset theo [hướng dẫn 
 - `demo/kiem_tra_demo.sql`: kiểm tra 30 nhóm ràng buộc của bộ dữ liệu ban đầu.
 
 Khi chủ động dùng cách bảo trì/reset: chạy qua wrapper theo hướng dẫn, không chạy hàng loạt seed/migration lịch sử. Database đã có dữ liệu không bị thay khi thiếu `-ResetDemo`. Giữ nguyên tài khoản và danh mục khi reset. File cấu hình riêng, log và backup không nằm trong bộ nộp.
+
+Cập nhật phần Thanh: bộ cài 034 đã kèm bảng giá theo vị trí răng, mẫu buổi liệu trình và số buổi trên chi tiết điều trị. Với database đã cài trước cập nhật này, chọn đúng database trong SSMS và chạy 041_THANH_DIEU_TRI_RANG.sql trước khi dùng giao diện điều trị mới. Script giữ nguyên dữ liệu hiện có. Mẫu liệu trình và giá theo vị trí cần được cấu hình trong các bảng tương ứng; chưa có mẫu thì dùng điều trị thông thường và giá niêm yết.
