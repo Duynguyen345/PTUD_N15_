@@ -1,6 +1,6 @@
 package entity;
 
-/** Quyền thao tác trong hệ thống. Vai trò (ChucVu) được gán một tập quyền ở QuyenUtil. */
+/** Các quyền thao tác được tầng nghiệp vụ đối chiếu với chức vụ của nhân viên. */
 public enum Quyen {
     XEM_TONG_QUAN,
     QL_HO_SO_BENH_NHAN,
