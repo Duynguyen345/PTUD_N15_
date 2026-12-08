@@ -94,6 +94,7 @@ public class GD_KhamBenh_Controller {
         taiLai();
     }
     @FXML private void doiDanhSach(){pn_noiDung.setLeft(pn_noiDung.getLeft()==null?pn_danhSach:null);}
+    /** Nạp danh sách khám của bác sĩ theo ngày đang chọn. */
     @FXML private void taiLai(){if(!choPhepRoi())return;thucHien(()->{
         dangNap=true;try{var day=BangNghiepVu.date(dp_ngay);table_danhSach.getItems().setAll(KhamBenh_BUS.danhSachKhamCuaToi(App.session,day));
             phieu=null;daSua=false;pn_chiTiet.setDisable(true);btn_batDau.setDisable(true);lb_bn.setText("Chọn bệnh nhân để bắt đầu khám");lb_thongTin.setText("Danh sách theo thứ tự tiếp nhận của lễ tân");lb_trangThai.setText("");lb_daLuu.setText("");
@@ -133,6 +134,7 @@ public class GD_KhamBenh_Controller {
         lb_daLuu.setText(quaKhu?"Phiếu ngày quá khứ ("+FormatUtil.ngay(phieu.getNgayKham())+") · Chỉ xem, không được khám":
                 duocSua()?"Đang khám · Có thể chỉnh sửa":"Chờ nhận khám · Bấm Mời bệnh nhân vào khám để bắt đầu");
     }finally{dangNap=false;}}
+    /** Mời bệnh nhân đang chọn và mở phiếu sau khi chuyển trạng thái thành công. */
     @FXML private void batDauKham(){var p=table_danhSach.getSelectionModel().getSelectedItem();if(p==null||!choPhepRoi())return;thucHien(()->{HangCho_BUS.tiepNhanVaoKham(App.session,p.getMaPhieuKham());p.setTrangThai(TrangThaiPhieuKham.DANG_KHAM);napPhieu(p.getMaPhieuKham());table_danhSach.refresh();pn_noiDung.setLeft(null);});}
     private void syncInput(){
         var diagnosis=ta_chanDoan.getText().trim();if(diagnosis.isBlank()){
@@ -195,6 +197,7 @@ public class GD_KhamBenh_Controller {
         return true;
     }
     @FXML private void chonChanDoan(){if(duocSua())DieuTriView.chonTinhTrang(owner(),ta_chanDoan.getText()).ifPresent(ta_chanDoan::setText);}
+    /** Ghi tiền sử, dị ứng, thuốc đang dùng và triệu chứng vào phiếu đang chỉnh sửa. */
     @FXML private void thongTinKham(){if(!duocSua())return;thucHien(()->{
         var history=BacSiDialog.area(phieu.getTienSuTaiLanKham(),2);var allergy=BacSiDialog.area(phieu.getDiUngTaiLanKham(),2);var medication=BacSiDialog.area(phieu.getThuocDangDung(),2);var symptom=BacSiDialog.area(phieu.getTrieuChung(),2);
         BacSiUI.dialog(owner(),"THÔNG TIN KHÁM",new VBox(8,new Label("Tiền sử"),history,new Label("Dị ứng"),allergy,new Label("Thuốc đang dùng"),medication,new Label("Triệu chứng bổ sung"),symptom),700,"Ghi nhận",()->{

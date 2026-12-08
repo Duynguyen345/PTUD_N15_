@@ -9,9 +9,15 @@ import entity.TrangThaiPhieuKham;
 import java.time.LocalDate;
 import util.QuyenUtil;
 
+/** Điều phối việc bác sĩ nhận bệnh nhân từ hàng chờ trong ca trực. */
 public final class HangCho_BUS {
     private HangCho_BUS() {}
 
+    /**
+     * Chuyển phiếu đầu hàng chờ hôm nay sang đang khám khi bác sĩ và ghế đều trống.
+     * @param s phiên đăng nhập của bác sĩ phụ trách
+     * @param phieu mã phiếu khám được chọn
+     */
     public static void tiepNhanVaoKham(SessionContext s,String phieu) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.BAC_SI);
         Sql.transaction(c->{
@@ -30,6 +36,7 @@ public final class HangCho_BUS {
             String phong = phieuInfo.getFirst().get(0);
             String dau = Sql.one(c, "SELECT TOP 1 maPhieuKham FROM PhieuKham WITH(UPDLOCK,HOLDLOCK) WHERE maNhanVien=? AND ngayKham=? AND trangThai='CHO_KHAM' ORDER BY thoiDiemTiepNhan,maPhieuKham", s.getMaNhanVien(), LocalDate.now());
             if (!phieu.equals(dau)) throw new IllegalArgumentException("Mời bệnh nhân đầu hàng chờ trước. Phiếu tiếp theo " + dau);
+            // Giữ khóa phòng đến cuối giao dịch để hai lượt khám không chiếm cùng một ghế.
             PhongKham_DAO.khoaPhong(c,phong);
             if(PhieuKham_DAO.coPhieuDangKham(c,phong) || Sql.one(c,"SELECT TOP 1 maPhieuKham FROM PhieuKham WHERE maNhanVien=? AND ngayKham=? AND trangThai='DANG_KHAM'",s.getMaNhanVien(),LocalDate.now())!=null)
                 throw new IllegalStateException("Bác sĩ hoặc ghế đang có bệnh nhân.");

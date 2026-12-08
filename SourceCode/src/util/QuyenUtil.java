@@ -14,6 +14,7 @@ import entity.SessionContext;
  * Chặn ở BUS, không chỉ ẩn menu ở GUI.
  */
 public final class QuyenUtil {
+    /** Bảng quyền theo chức vụ. */
     private static final Map<ChucVu, Set<Quyen>> MA_TRAN = new EnumMap<>(ChucVu.class);
 
     static {
@@ -28,8 +29,15 @@ public final class QuyenUtil {
                 Quyen.XEM_BAO_CAO, Quyen.XEM_DANH_SACH_PHONG, Quyen.BAT_TAT_NHAN_BENH));
     }
 
+    /** Dùng lớp qua các thành viên tĩnh. */
     private QuyenUtil() { }
 
+    /**
+     * Kiểm tra quyền thao tác theo phiên hoặc vai trò hiện tại.
+     * @param session phiên đăng nhập của nhân viên
+     * @param quyen quyền thao tác
+     * @return true nếu phiên có quyền được yêu cầu
+     */
     public static boolean coQuyen(SessionContext session, Quyen quyen) {
         if (session == null || session.getChucVu() == null) {
             return false;
@@ -38,7 +46,11 @@ public final class QuyenUtil {
         return ds != null && ds.contains(quyen);
     }
 
-    /** Cách mới: kiểm theo quyền. Có ít nhất một quyền trong danh sách là được. */
+    /**
+     * Cách mới: kiểm theo quyền. Có ít nhất một quyền trong danh sách là được.
+     * @param session phiên đăng nhập của nhân viên
+     * @param choPhep các quyền hoặc chức vụ được phép thực hiện thao tác
+     */
     public static void kiemTraQuyen(SessionContext session, Quyen... choPhep) {
         for (Quyen q : choPhep) {
             if (coQuyen(session, q)) {
@@ -49,7 +61,11 @@ public final class QuyenUtil {
         throw new SecurityException(MaThongBao.TB08);
     }
 
-    /** Cách cũ (giữ lại để các BUS khác chưa đổi vẫn chạy). */
+    /**
+     * Cách cũ (giữ lại để các BUS khác chưa đổi vẫn chạy).
+     * @param session phiên đăng nhập của nhân viên
+     * @param choPhep các quyền hoặc chức vụ được phép thực hiện thao tác
+     */
     public static void kiemTraQuyen(SessionContext session, ChucVu... choPhep) {
         if (session == null || session.getChucVu() == null) {
             throw new SecurityException(MaThongBao.TB08);
@@ -63,7 +79,10 @@ public final class QuyenUtil {
         throw new SecurityException(MaThongBao.TB08);
     }
 
-    /** Các cửa sổ đang mở không giữ quyền cũ sau khi quản lý khóa/đổi vai trò. */
+    /**
+     * Các cửa sổ đang mở không giữ quyền cũ sau khi quản lý khóa/đổi vai trò.
+     * @param s phiên đăng nhập của nhân viên
+     */
     private static void kiemTraPhien(SessionContext s) {
         if(dao.Sql.read("SELECT n.maNhanVien FROM NhanVien n JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien WHERE n.maNhanVien=? AND n.chucVu=? AND n.conLamViec=1 AND t.trangThai='HOAT_DONG'",
                 s.getMaNhanVien(),s.getChucVu().name()).rows().isEmpty())
