@@ -144,6 +144,11 @@ public class GD_KhamBenh_Controller {
     }
     @FXML private void luu(){thucHien(()->luuPhieu(false));}
     @FXML private void hoanTat(){thucHien(()->luuPhieu(true));}
+    /**
+     * Lưu kết quả khám. Khi kết thúc lượt, bác sĩ xác nhận khoản chuyển thu trước khi gửi phiếu sang lễ tân.
+     * @param finish true khi hoàn tất lượt khám, false khi lưu để tiếp tục khám
+     * @return true nếu đã lưu phiếu thành công
+     */
     private boolean luuPhieu(boolean finish){
         if(!duocSua())return false;syncInput();BigDecimal total=null;
         if(finish){
@@ -204,10 +209,16 @@ public class GD_KhamBenh_Controller {
             phieu.setTienSuTaiLanKham(history.getText());phieu.setDiUngTaiLanKham(allergy.getText());phieu.setThuocDangDung(medication.getText());phieu.setTrieuChung(symptom.getText());lb_diUng.setText("Dị ứng: "+allergy.getText());dirty();return Boolean.TRUE;
         }).showAndWait();
     });}
+    /** Lưu danh sách thuốc, chẩn đoán và lời dặn vào phiếu khi bác sĩ xác nhận đơn. */
     @FXML private void suaDonThuoc(){if(!duocSua())return;thucHien(()->{
         syncInput();KeDonThuocDialog.mo(owner(),phieu,dsThuoc).ifPresent(d->{phieu.setTenDonThuoc(d.ten());phieu.setGhiChuThuocTuMua(d.ghiChu());ta_chanDoan.setText(d.chanDoan());ta_danDo.setText(d.danDo());dsThuoc.clear();dsThuoc.addAll(d.thuoc());dirty();luuPhieu(false);});
     });}
+    /** Bỏ đơn thuốc của lượt khám đang sửa sau khi bác sĩ xác nhận. */
     private void xoaDonThuoc(){if(duocSua()&&AlertUtil.xacNhan("Bỏ đơn thuốc của lượt khám đang thực hiện?")){dsThuoc.clear();phieu.setTenDonThuoc(null);dirty();luu();}}
+    /**
+     * Mở bản xem trước từ đơn đã lưu. Nếu phiếu hiện tại còn thay đổi, lưu phiếu trước khi đọc lại đơn.
+     * @param p phiếu khám có đơn thuốc cần xem hoặc in
+     */
     private void inDon(PhieuKham p){thucHien(()->{if(phieu!=null&&p.getMaPhieuKham().equals(phieu.getMaPhieuKham())&&daSua&&!luuPhieu(false))return;var saved=KhamBenh_BUS.layPhieuLichSu(App.session,p.getMaPhieuKham());DonThuocView.xem(owner(),saved,KhamBenh_BUS.layBenhNhan(App.session,p.getMaBenhNhan()),KhamBenh_BUS.layThuocLichSu(App.session,p.getMaPhieuKham()));});}
     private void taiDonThuoc(){if(phieu!=null)table_donThuoc.getItems().setAll(KhamBenh_BUS.donThuocLichSu(App.session,phieu.getMaBenhNhan(),trangDonThuoc));}
     private void taiLichSu(){if(phieu!=null){table_lichSu.getItems().setAll(KhamBenh_BUS.lichSu(App.session,phieu.getMaBenhNhan(),null,null,trangLichSu));ta_lichSu.clear();}}
