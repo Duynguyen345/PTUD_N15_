@@ -22,25 +22,38 @@ import java.util.concurrent.Executors;
  */
 public class TimKiemBenhNhanBox extends VBox {
 
+    /** Tìm kiếm. */
     private static final ExecutorService TIM_KIEM = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "tim-kiem-goi-y-benh-nhan");
         thread.setDaemon(true);
         return thread;
     });
 
-    /** Ai dùng box thì nhận bệnh nhân qua callback này. */
+    /** Nhận bệnh nhân được chọn từ danh sách gợi ý. */
     public interface NguoiChon {
+        /**
+         * Đăng ký thao tác sau khi người dùng chọn một bệnh nhân.
+         * @param bn bệnh nhân
+         */
         void khiChon(BenhNhan bn);
     }
 
+    /** Ô nhập. */
     private final TextField txt = new TextField();
+    /** Danh sách bệnh nhân phù hợp với từ khóa. */
     private final ListView<BenhNhan> lvGoiY = new ListView<>();
+    /** Mục đang được chọn. */
     private BenhNhan daChon;
+    /** Người chọn. */
     private NguoiChon nguoiChon;
+    /** Đánh dấu lúc điền hồ sơ đã chọn vào ô tìm kiếm. */
     private boolean dangGanBenhNhan;
+    /** Nhận biết lần tìm kiếm mới nhất khi trả kết quả gợi ý. */
     private long lanTimHienTai;
+    /** Khoảng đợi trước khi truy vấn từ khóa mới. */
     private final PauseTransition treTimKiem = new PauseTransition(Duration.millis(300));
 
+    /** Khởi tạo tìm kiếm bệnh nhân và gắn các điều khiển. */
     public TimKiemBenhNhanBox() {
         setSpacing(2);
         txt.setPromptText("Gõ tên / SĐT / mã BN — gợi ý hiện ngay khi gõ");
@@ -49,6 +62,11 @@ public class TimKiemBenhNhanBox extends VBox {
         lvGoiY.setVisible(false);
         lvGoiY.setManaged(false);
         lvGoiY.setCellFactory(lv -> new ListCell<>() {
+            /**
+             * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+             * @param bn bệnh nhân
+             * @param empty ô đang trống
+             */
             @Override
             protected void updateItem(BenhNhan bn, boolean empty) {
                 super.updateItem(bn, empty);
@@ -74,6 +92,10 @@ public class TimKiemBenhNhanBox extends VBox {
         });
     }
 
+    /**
+     * Cập nhật gợi ý.
+     * @param tuMoi từ khóa vừa nhập
+     */
     private void capNhatGoiY(String tuMoi) {
         boolean daCoBenhNhan = daChon != null;
         daChon = null;
@@ -106,6 +128,7 @@ public class TimKiemBenhNhanBox extends VBox {
         treTimKiem.playFromStart();
     }
 
+    /** Ẩn danh sách gợi ý bệnh nhân. */
     private void anGoiY() {
         treTimKiem.stop();
         lanTimHienTai++;
@@ -114,6 +137,10 @@ public class TimKiemBenhNhanBox extends VBox {
         lvGoiY.setManaged(false);
     }
 
+    /**
+     * Gán bệnh nhân được chọn và đóng danh sách gợi ý.
+     * @param bn bệnh nhân
+     */
     private void chon(BenhNhan bn) {
         if (bn == null) {
             return;
@@ -126,7 +153,10 @@ public class TimKiemBenhNhanBox extends VBox {
         }
     }
 
-    /** Đặt sẵn bệnh nhân (khi luồng khác chuyển bệnh nhân sang). */
+    /**
+     * Đặt sẵn bệnh nhân (khi luồng khác chuyển bệnh nhân sang).
+     * @param bn bệnh nhân
+     */
     public void datBenhNhan(BenhNhan bn) {
         if (bn == null) {
             return;
@@ -136,6 +166,10 @@ public class TimKiemBenhNhanBox extends VBox {
         anGoiY();
     }
 
+    /**
+     * Điền thông tin bệnh nhân đã chọn vào ô tìm kiếm.
+     * @param bn bệnh nhân
+     */
     private void ganTextBenhNhan(BenhNhan bn) {
         dangGanBenhNhan = true;
         try {
@@ -146,20 +180,27 @@ public class TimKiemBenhNhanBox extends VBox {
         }
     }
 
+    /** Xóa tìm kiếm bệnh nhân hộp chọn. */
     public void xoa() {
         txt.clear();
         daChon = null;
         anGoiY();
     }
 
+    /** @return bệnh nhân đã chọn */
     public BenhNhan getBenhNhanDaChon() {
         return daChon;
     }
 
+    /** @param nguoiChon người chọn cần gán */
     public void setNguoiChon(NguoiChon nguoiChon) {
         this.nguoiChon = nguoiChon;
     }
 
+    /**
+     * Lấy ô nhập từ khóa của thành phần chọn bệnh nhân.
+     * @return ô nhập văn bản
+     */
     public TextField oNhap() {
         return txt;
     }

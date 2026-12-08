@@ -13,17 +13,31 @@ import java.util.*;
 import java.util.function.Function;
 import static gui.BangNghiepVu.*;
 
+/** Hiển thị lịch trực và lịch hẹn theo ngày hoặc tuần. */
 final class LichPhongKhamView extends BorderPane {
+    /** Các trạng thái lịch hẹn được phép chọn. */
     private static final String[] STATUSES={"Đặt lịch trước","Đã tới quầy","Hủy lịch"};
+    /** Ô chọn ngày ngày. */
     private final DatePicker ngay=new DatePicker(LocalDate.now());
+    /** Lịch hẹn. */
     private final boolean lichHen;
+    /** Bảng hiển thị các dòng nghiệp vụ. */
     private final TableView<List<String>> table=new TableView<>();
+    /** Ô nhập tìm. */
     private final TextField tim=field("Tìm tên, mã bệnh nhân hoặc số điện thoại");
+    /** Nhãn khoảng và nhãn số lượng. */
     private final Label khoang=new Label(),count=new Label();
+    /** Chế do. */
     private final ToggleGroup cheDo=new ToggleGroup();
+    /** Hộp chọn lọc vai trò ca. */
     private final ComboBox<String> locVaiTroCa=choice("Tất cả vai trò","Bác sĩ","Lễ tân");
+    /** Các dòng. */
     private List<List<String>> rows=List.of();
 
+    /**
+     * Khởi tạo lịch phòng khám và gắn các điều khiển.
+     * @param lichHen lịch hẹn
+     */
     LichPhongKhamView(boolean lichHen) {
         this.lichHen=lichHen;getStyleClass().add("reception-screen");setPadding(new Insets(18));
         BacSiDialog.dinhDangNgay(ngay);ngay.setPrefWidth(140);
@@ -38,7 +52,7 @@ final class LichPhongKhamView extends BorderPane {
         bar.getChildren().addAll(LeTanUI.button("‹",()->move(-1)),ngay,LeTanUI.button("›",()->move(1)),
                 LeTanUI.button("Hôm nay",()->{ngay.setValue(LocalDate.now());load();}),LeTanUI.button("Làm mới",this::load));
         if(lichHen) {
-            var addLich = LeTanUI.button("+ Thêm lịch",()->edit(null)); addLich.getStyleClass().add("btn-primary");
+            var addLich = LeTanUI.button("+ Thêm lịch",()->edit(null)); addLich.getStyleClass().add("btn-success");
             tim.setPrefWidth(280);bar.getChildren().addAll(tim,addLich);
             tim.textProperty().addListener((o,a,b)->filter());
             LeTanUI.table(table,"Không có lịch hẹn trong khoảng đang xem.");
@@ -47,8 +61,17 @@ final class LichPhongKhamView extends BorderPane {
             column("Mã BN",100,r->r.get(1));column("Bệnh nhân",170,r->r.get(2));column("Số điện thoại",115,r->r.get(10));
             var status=column("Trạng thái",172,r->r.get(7));status.setMinWidth(156);
             status.setCellFactory(c->new TableCell<>() {
+                /**
+                 * Tạo ô danh sách với cách thể hiện trạng thái lịch.
+                 * @return ô hiển thị một mục
+                 */
                 private ListCell<String> styledCell() {
                     return new ListCell<>() {
+                        /**
+                         * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+                         * @param s chuỗi cần xử lý
+                         * @param emp nhân viên
+                         */
                         @Override protected void updateItem(String s, boolean emp) {
                             super.updateItem(s, emp);
                             if (emp || s == null) { setText(null); setStyle(""); return; }
@@ -62,6 +85,11 @@ final class LichPhongKhamView extends BorderPane {
                         }
                     };
                 }
+                /**
+                 * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+                 * @param value giá trị cần xử lý
+                 * @param empty ô đang trống
+                 */
                 protected void updateItem(String value,boolean empty) {
                     super.updateItem(value,empty);setText(null);setGraphic(null);
                     if(empty||getTableRow().getItem()==null)return;
@@ -86,6 +114,11 @@ final class LichPhongKhamView extends BorderPane {
             column("Bác sĩ",145,r->r.get(4));column("Nội dung",170,r->r.get(8));
             var edit=column("",72,r->r.get(0));edit.setMinWidth(72);
             edit.setCellFactory(c->new TableCell<>() {
+                /**
+                 * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+                 * @param v giá trị cần xét
+                 * @param empty ô đang trống
+                 */
                 protected void updateItem(String v,boolean empty) {
                     super.updateItem(v,empty);setText(null);setGraphic(null);
                     if(empty||getTableRow().getItem()==null)return;
@@ -95,6 +128,11 @@ final class LichPhongKhamView extends BorderPane {
             });
             var checkin=column("Tiếp nhận",108,r->r.get(0));checkin.setMinWidth(104);
             checkin.setCellFactory(c->new TableCell<>() {
+                /**
+                 * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+                 * @param v giá trị cần xét
+                 * @param empty ô đang trống
+                 */
                 protected void updateItem(String v,boolean empty) {
                     super.updateItem(v,empty);setText(null);setGraphic(null);
                     if(empty||getTableRow().getItem()==null)return;
@@ -129,30 +167,69 @@ final class LichPhongKhamView extends BorderPane {
         var header=new VBox(12,title,bar,khoang);header.setPadding(new Insets(0,0,16,0));setTop(header);
         ngay.setOnAction(e->run(this::load));load();
     }
+    /**
+     * Đọc chuỗi ngày giờ của lịch hẹn thành giá trị thời gian.
+     * @param raw nội dung trước khi chuẩn hóa
+     * @return ngày giờ
+     */
     private static LocalDateTime time(String raw){return LocalDateTime.parse(raw.replace(' ','T'));}
+    /**
+     * Lấy chế độ hiển thị lịch đang chọn.
+     * @return chế độ xem lịch đang chọn
+     */
     private String mode(){return !lichHen?"Tuần":cheDo.getSelectedToggle().getUserData().toString();}
+    /**
+     * Di chuyển ngày đang xem theo bước của lịch.
+     * @param n giá trị cần xét
+     */
     private void move(int n){var d=date(ngay);ngay.setValue(switch(mode()){case "Tuần"->d.plusWeeks(n);case "Tháng"->d.plusMonths(n);default->d.plusDays(n);});load();}
+    /**
+     * Tạo cột và gắn cách đọc giá trị từ mỗi dòng.
+     * @param name tên dùng cho thao tác
+     * @param width chiều rộng
+     * @param value giá trị cần xử lý
+     * @return cột hiển thị
+     */
     private TableColumn<List<String>,String> column(String name,double width,Function<List<String>,String> value) {
         var col=new TableColumn<List<String>,String>(name);col.setPrefWidth(width);col.setSortable(false);
         col.setCellValueFactory(v->new ReadOnlyStringWrapper(value.apply(v.getValue())));table.getColumns().add(col);return col;
     }
+    /** Nạp dữ liệu lịch làm việc hoặc lịch hẹn cho khoảng ngày đang xem. */
     private void load() {
         var d=date(ngay);var start=switch(mode()){case "Tuần"->d.with(DayOfWeek.MONDAY);case "Tháng"->d.withDayOfMonth(1);default->d;};
         var end=switch(mode()){case "Tuần"->start.plusDays(6);case "Tháng"->start.plusMonths(1).minusDays(1);default->start;};
         khoang.setText(util.FormatUtil.ngay(start)+(start.equals(end)?"":" – "+util.FormatUtil.ngay(end)));
         if(lichHen){rows=DieuHanh_BUS.lichHen(App.session,start,end).rows();filter();}else calendar(start);
     }
+    /**
+     * Chuẩn hóa chuỗi trước khi lọc các dòng lịch.
+     * @param s chuỗi cần xử lý
+     * @return từ khóa đã chuẩn hóa để so khớp
+     */
     private static String normalized(String s) {
         return java.text.Normalizer.normalize(s,java.text.Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d').replace('Đ','D').toLowerCase(Locale.ROOT);
     }
+    /** Lọc các dòng lịch theo điều kiện đang chọn. */
     private void filter(){String key=normalized(tim.getText().trim());table.getItems().setAll(rows.stream().filter(r->normalized(r.get(1)+" "+r.get(2)+" "+r.get(10)).contains(key)).toList());count.setText(table.getItems().size()+" lịch hẹn");}
+    /**
+     * Vẽ các ca trực và lịch hẹn lên lưới lịch.
+     * @param monday ngày thứ hai đầu tuần
+     */
     private void calendar(LocalDate monday) {
         var data=DieuHanh_BUS.lichLam(App.session,monday);boolean manager=App.session.getChucVu()==ChucVu.QUAN_LY;
         var grid=new GridPane();grid.getStyleClass().add("reception-calendar");grid.setMinWidth(860);
-        var first=new ColumnConstraints();first.setPercentWidth(8);grid.getColumnConstraints().add(first);
-        for(int i=0;i<7;i++){var c=new ColumnConstraints();c.setPercentWidth(92.0/7);c.setHgrow(Priority.ALWAYS);grid.getColumnConstraints().add(c);}
-        grid.getRowConstraints().add(new RowConstraints(72));
-        grid.add(LeTanUI.label("Ca làm","calendar-heading"),0,0);
+        var first=new ColumnConstraints();first.setPercentWidth(6.3);grid.getColumnConstraints().add(first);
+        for(int i=0;i<7;i++){var c=new ColumnConstraints();c.setPercentWidth(93.7/7);c.setHgrow(Priority.ALWAYS);grid.getColumnConstraints().add(c);}
+        var headRow=new RowConstraints();headRow.setMinHeight(58);headRow.setPrefHeight(60);grid.getRowConstraints().add(headRow);
+        for(int j=0;j<3;j++){
+            var rc=new RowConstraints();
+            rc.setMinHeight(Region.USE_PREF_SIZE);
+            rc.setPrefHeight(Region.USE_COMPUTED_SIZE);
+            rc.setVgrow(Priority.ALWAYS);
+            grid.getRowConstraints().add(rc);
+        }
+        var corner=LeTanUI.label("Ca làm","calendar-heading");corner.setMaxSize(Double.MAX_VALUE,Double.MAX_VALUE);
+        grid.add(corner,0,0);
         String filterRole = switch (Objects.toString(locVaiTroCa.getValue(), "")) {
             case "Bác sĩ" -> "BAC_SI";
             case "Lễ tân" -> "LE_TAN";
@@ -160,11 +237,12 @@ final class LichPhongKhamView extends BorderPane {
         };
         for(int i=0;i<7;i++) {
             var day=monday.plusDays(i);var h=LeTanUI.label((i==6?"Chủ nhật":"Thứ "+(i+2))+"\n"+day.format(DateTimeFormatter.ofPattern("dd/MM")),"calendar-heading");
-            h.setMinHeight(68);h.setMaxSize(Double.MAX_VALUE,Double.MAX_VALUE);if(day.equals(LocalDate.now()))h.getStyleClass().add("calendar-today");grid.add(h,i+1,0);
+            h.setMinHeight(58);h.setMaxSize(Double.MAX_VALUE,Double.MAX_VALUE);if(day.equals(LocalDate.now()))h.getStyleClass().add("calendar-today");grid.add(h,i+1,0);
             for(int j=0;j<3;j++) {
                 String shift=List.of("Sáng","Chiều","Tối").get(j);
                 boolean past=DieuHanh_BUS.caDaQua(day,shift);
-                var cell=new VBox(8);cell.getStyleClass().add("calendar-cell");cell.setMinHeight(138);cell.setMaxSize(Double.MAX_VALUE,Double.MAX_VALUE);
+                var cell=new VBox(6);cell.getStyleClass().add("calendar-cell");
+                cell.setMinHeight(Region.USE_PREF_SIZE);cell.setMaxSize(Double.MAX_VALUE,Double.MAX_VALUE);
                 var assigned=data.rows().stream()
                         .filter(r->r.get(0).equals(day.toString())&&r.get(1).equals(shift))
                         .filter(r->!manager||filterRole==null||(r.size()>6&&filterRole.equals(r.get(6))))
@@ -174,11 +252,30 @@ final class LichPhongKhamView extends BorderPane {
                     boolean isDoctor = "BAC_SI".equals(role);
                     String roleTag = isDoctor ? "Bác sĩ" : "LE_TAN".equals(role) ? "Lễ tân" : "Quản lý";
                     String roomText = row.get(3).isBlank() ? "" : " · " + row.get(3);
-                    String cardText = "[" + roleTag + roomText + "]\n" + row.get(2)
-                            + (row.get(4).isBlank() ? "" : "\n" + row.get(4));
-                    var event=LeTanUI.label(cardText,"calendar-event");
-                    event.getStyleClass().add(isDoctor ? "calendar-event-bacsi" : "calendar-event-letan");
-                    event.setMaxWidth(Double.MAX_VALUE);
+                    var tagLbl = LeTanUI.label("[" + roleTag + roomText + "]", "calendar-card-tag");
+                    tagLbl.getStyleClass().add(isDoctor ? "calendar-tag-bacsi" : "calendar-tag-letan");
+                    tagLbl.setMinHeight(Region.USE_PREF_SIZE);
+                    tagLbl.setMaxWidth(Double.MAX_VALUE);
+
+                    var nameLbl = LeTanUI.label(row.get(2), "calendar-card-name");
+                    nameLbl.setMinHeight(Region.USE_PREF_SIZE);
+                    nameLbl.setMaxWidth(Double.MAX_VALUE);
+
+                    var card = new VBox(3, tagLbl, nameLbl);
+                    card.getStyleClass().addAll("calendar-card", isDoctor ? "calendar-card-bacsi" : "calendar-card-letan");
+                    card.setMinHeight(Region.USE_PREF_SIZE);
+                    card.setMaxWidth(Double.MAX_VALUE);
+
+                    if (!row.get(4).isBlank()) {
+                        var noteLbl = LeTanUI.label(row.get(4), "calendar-card-note");
+                        noteLbl.setMinHeight(Region.USE_PREF_SIZE);
+                        noteLbl.setMaxWidth(Double.MAX_VALUE);
+                        card.getChildren().add(noteLbl);
+                    }
+
+                    Tooltip.install(card, new Tooltip("[" + roleTag + roomText + "] " + row.get(2)
+                            + (row.get(4).isBlank() ? "" : "\nGhi chú: " + row.get(4))));
+
                     if(manager&&!past){
                         var del=LeTanUI.button("Xóa",()->{
                             if(util.AlertUtil.xacNhan("Xóa ca "+shift+" của "+row.get(2)+" ngày "+util.FormatUtil.ngay(day)+"?")){
@@ -187,30 +284,58 @@ final class LichPhongKhamView extends BorderPane {
                         });
                         del.getStyleClass().add("btn-mini-danger");
                         del.setMinWidth(Region.USE_PREF_SIZE);
+                        del.setMinHeight(Region.USE_PREF_SIZE);
                         HBox actionRow;
                         if (isDoctor) {
                             var swap=LeTanUI.button("Thay ca",()->thayCa(row,day,shift));
                             swap.getStyleClass().add("btn-mini-swap");
                             swap.setMinWidth(Region.USE_PREF_SIZE);
+                            swap.setMinHeight(Region.USE_PREF_SIZE);
                             actionRow = new HBox(5, swap, del);
                         } else {
                             actionRow = new HBox(5, del);
                         }
                         actionRow.setAlignment(Pos.CENTER_LEFT);
-                        var card = new VBox(5, event, actionRow);
-                        card.getStyleClass().addAll("calendar-card", isDoctor ? "calendar-card-bacsi" : "calendar-card-letan");
-                        cell.getChildren().add(card);
-                    } else {
-                        cell.getChildren().add(event);
+                        actionRow.setPadding(new Insets(2, 0, 0, 0));
+                        actionRow.setMinHeight(Region.USE_PREF_SIZE);
+                        card.getChildren().add(actionRow);
                     }
+                    cell.getChildren().add(card);
                 }
                 if(assigned.isEmpty())cell.getChildren().add(LeTanUI.label("—","reception-muted"));
-                if(manager&&!past)cell.getChildren().add(LeTanUI.button("+ Xếp ca",()->assign(day,shift,true)));
+                if(manager&&!past){
+                    var assignBtn=LeTanUI.button("+ Xếp ca",()->assign(day,shift,true));
+                    assignBtn.getStyleClass().add("btn-mini-assign");
+                    assignBtn.setMinHeight(Region.USE_PREF_SIZE);
+                    cell.getChildren().add(assignBtn);
+                }
                 grid.add(cell,i+1,j+1);GridPane.setVgrow(cell,Priority.ALWAYS);
             }
         }
-        for(int j=0;j<3;j++)grid.add(LeTanUI.label(List.of("Sáng","Chiều","Tối").get(j),"calendar-heading"),0,j+1);
-        var scroll=new ScrollPane(grid);scroll.setFitToWidth(true);scroll.setFitToHeight(true);setCenter(scroll);
+        for(int j=0;j<3;j++){
+            var sh=LeTanUI.label(List.of("Sáng","Chiều","Tối").get(j),"calendar-heading");
+            sh.getStyleClass().add("calendar-shift-heading");
+            sh.setMaxSize(Double.MAX_VALUE,Double.MAX_VALUE);
+            grid.add(sh,0,j+1);
+        }
+        var scroll=new ScrollPane(grid);
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(false);
+        scroll.getStyleClass().add("calendar-scroll");
+        scroll.viewportBoundsProperty().addListener((obs,oldB,newB)->{
+            if(newB!=null&&newB.getHeight()>0){
+                grid.setMinHeight(Math.max(460,newB.getHeight()-2));
+            }
+        });
+        grid.setOnScroll(ev->{
+            if(ev.getDeltaY()!=0&&grid.getHeight()>scroll.getViewportBounds().getHeight()){
+                double scrollable=grid.getHeight()-scroll.getViewportBounds().getHeight();
+                double delta=-ev.getDeltaY()*1.8/scrollable;
+                scroll.setVvalue(Math.max(0,Math.min(1,scroll.getVvalue()+delta)));
+                ev.consume();
+            }
+        });
+        setCenter(scroll);
         if (manager) {
             Label legBs = new Label("Bác sĩ"); legBs.getStyleClass().addAll("status-pill", "role-pill-bacsi"); legBs.setMinWidth(Region.USE_PREF_SIZE);
             Label legLt = new Label("Lễ tân"); legLt.getStyleClass().addAll("status-pill", "role-pill-letan"); legLt.setMinWidth(Region.USE_PREF_SIZE);
@@ -223,6 +348,12 @@ final class LichPhongKhamView extends BorderPane {
             hint.setPadding(new Insets(12,0,0,0));setBottom(hint);
         }
     }
+    /**
+     * Mở quy trình xem trước và xác nhận thay bác sĩ trực.
+     * @param row dòng đang xét
+     * @param day ngày đang xem
+     * @param shift ca làm việc
+     */
     private void thayCa(List<String> row, LocalDate day, String shift) {
         String bsCu = row.get(5);
         String tenBsCu = row.get(2);
@@ -284,9 +415,16 @@ final class LichPhongKhamView extends BorderPane {
             util.AlertUtil.baoThongTin(msg.toString());
         }
     }
+    /** Xem nhật ký. */
     private void xemNhatKy() {
         details("Nhật ký nghiệp vụ thay ca", DieuHanh_BUS.nhatKyNghiepVu(App.session));
     }
+    /**
+     * Mở biểu mẫu phân công nhân viên theo ngày và ca.
+     * @param day ngày đang xem
+     * @param shift ca làm việc
+     * @param lockShift cố định ca trực
+     */
     private void assign(LocalDate day,String shift,boolean lockShift) {
         var nvRows = DieuHanh_BUS.nhanVien(App.session,false).rows();
         ComboBox<LuaChon> nv = new ComboBox<>();
@@ -299,38 +437,74 @@ final class LichPhongKhamView extends BorderPane {
             nv.getItems().add(new LuaChon(r.get(0), tag + r.get(1)));
         }
         nv.getSelectionModel().selectFirst();
-        var phong=choices(TiepNhan_BUS.phong(App.session));phong.setValue(null);phong.setMaxWidth(Double.MAX_VALUE);
+        var ca=choice(List.of("Sáng","Chiều","Tối").stream().filter(c->!DieuHanh_BUS.caDaQua(day,c)).toArray(String[]::new));
+        ca.setValue(ca.getItems().contains(shift)?shift:(ca.getItems().isEmpty()?null:ca.getItems().get(0)));
+        ca.setMaxWidth(Double.MAX_VALUE);
+        var phong=new ComboBox<LuaChon>();phong.setMaxWidth(Double.MAX_VALUE);
         var defaultRoom = new HashMap<String, String>();
         for (var r : dao.Sql.read("SELECT maBacSi, MIN(maPhong) FROM PhongKham WHERE maBacSi IS NOT NULL AND dangNhanBenh=1 GROUP BY maBacSi").rows())
             defaultRoom.put(r.get(0), r.get(1));
+        var roomTaken = new HashSet<String>();
+        Runnable napPhongTheoCa=()->{
+            String caChon = lockShift ? shift : ca.getValue();
+            String prev = phong.getValue() == null ? null : phong.getValue().ma();
+            phong.getItems().clear();
+            roomTaken.clear();
+            for (var r : DieuHanh_BUS.phongPhanCa(App.session, day, caChon).rows()) {
+                phong.getItems().add(new LuaChon(r.get(0), r.get(1)));
+                if ("1".equals(r.get(2))) roomTaken.add(r.get(0));
+            }
+            if (prev != null) phong.getItems().stream().filter(p -> p.ma().equals(prev) && !roomTaken.contains(p.ma())).findFirst().ifPresent(phong::setValue);
+        };
         Runnable syncPhong=()->{
+            napPhongTheoCa.run();
             boolean bs=nv.getValue()!=null&&"BAC_SI".equals(roleMap.get(nv.getValue().ma()));
             phong.setDisable(!bs);
             if(!bs) { phong.setValue(null); }
             else {
                 String def = defaultRoom.get(nv.getValue().ma());
-                if (def != null) phong.getItems().stream().filter(p -> p.ma().equals(def)).findFirst().ifPresent(phong::setValue);
+                LuaChon target = null;
+                if (def != null && !roomTaken.contains(def)) {
+                    target = phong.getItems().stream().filter(p -> p.ma().equals(def)).findFirst().orElse(null);
+                }
+                if (target == null) {
+                    target = phong.getItems().stream().filter(p -> !roomTaken.contains(p.ma())).findFirst().orElse(null);
+                }
+                phong.setValue(target);
             }
         };
-        nv.setOnAction(e->syncPhong.run());syncPhong.run();
-        var ca=choice(List.of("Sáng","Chiều","Tối").stream().filter(c->!DieuHanh_BUS.caDaQua(day,c)).toArray(String[]::new));
-        ca.setValue(ca.getItems().contains(shift)?shift:(ca.getItems().isEmpty()?null:ca.getItems().get(0)));
-        ca.setMaxWidth(Double.MAX_VALUE);
+        nv.setOnAction(e->syncPhong.run());
+        ca.setOnAction(e->syncPhong.run());
+        syncPhong.run();
         var note=field("Ghi chú phân ca");note.setMaxWidth(Double.MAX_VALUE);
         String title="Phân ca · "+(lockShift?shift+" · ":"")+util.FormatUtil.ngay(day);
         LeTanUI.form(getScene()==null?null:getScene().getWindow(),title,"Lưu phân ca",()->{
             DieuHanh_BUS.xepCa(App.session,ma(nv),day,lockShift?shift:ca.getValue(),note.getText(),phong.isDisable()||phong.getValue()==null?null:ma(phong));load();
         },"Nhân viên",nv,"Ca làm",lockShift?new Label(shift):ca,"Phòng trực bác sĩ",phong,"Ghi chú",note);
     }
+    /**
+     * Tạo hộp chọn giờ hẹn với giá trị ban đầu.
+     * @param initial giá trị ban đầu
+     * @return hộp chọn văn bản
+     */
     private static ComboBox<String> hours(String initial) {
         var box=new ComboBox<String>();
         for(int m=7*60;m<=21*60;m+=15)box.getItems().add(LocalTime.of(m/60,m%60).toString());
         if(initial!=null&&!initial.isBlank()&&!box.getItems().contains(initial))box.getItems().add(initial);
         box.setEditable(true);box.setValue(initial);box.setPrefWidth(160);return box;
     }
+    /**
+     * Đọc giờ hẹn từ giá trị trong hộp chọn.
+     * @param box hộp chọn đang lấy giá trị
+     * @return giờ
+     */
     private static LocalTime hour(ComboBox<String> box) {
         try{return LocalTime.parse(box.getEditor().getText().trim());}catch(RuntimeException ex){throw new IllegalArgumentException("Chọn giờ theo dạng HH:mm, ví dụ 09:30.");}
     }
+    /**
+     * Mở biểu mẫu tạo hoặc chỉnh sửa lịch hẹn.
+     * @param old danh sách văn bản trước khi sửa
+     */
     private void edit(List<String> old) {
         var bn=new TimKiemBenhNhanBox();var bs=choices(DieuHanh_BUS.nhanVien(App.session,true));
         var d=new DatePicker(old==null?date(ngay):time(old.get(11)).toLocalDate());BacSiDialog.dinhDangNgay(d);

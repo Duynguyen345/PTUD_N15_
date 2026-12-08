@@ -18,15 +18,28 @@ import util.DanhMucDiaChi.DonVi;
 
 /** Chọn địa chỉ trong hồ sơ bệnh nhân; chỉ trả kết quả khi bấm Chọn. */
 public class ChonDiaChiDialog extends Dialog<String> {
+    /** Danh mục dùng để tra địa chỉ hành chính. */
     private final DanhMucDiaChi danhMuc = new DanhMucDiaChi();
+    /** Ô nhập tìm tỉnh. */
     private final TextField txt_timTinh = new TextField();
+    /** Ô nhập tìm xã. */
     private final TextField txt_timXa = new TextField();
+    /** Ô nhập chi tiết. */
     private final TextField txt_chiTiet = new TextField();
+    /** Danh sách tính. */
     private final ListView<DonVi> list_tinh = new ListView<>();
+    /** Danh sách xã. */
     private final ListView<DonVi> list_xa = new ListView<>();
+    /** Nhãn địa chỉ. */
     private final Label lb_diaChi = new Label();
+    /** Nút chọn. */
     private final ButtonType btnChon = new ButtonType("Chọn", ButtonBar.ButtonData.OK_DONE);
 
+    /**
+     * Khởi tạo chọn địa chỉ và gắn các điều khiển.
+     * @param chu chữ
+     * @param diaChiCu địa chỉ cũ
+     */
     public ChonDiaChiDialog(Window chu, String diaChiCu) {
         initOwner(chu);
         setTitle("Chọn địa chỉ");
@@ -71,12 +84,14 @@ public class ChonDiaChiDialog extends Dialog<String> {
         setResizable(true);
     }
 
+    /** Nạp tính. */
     private void napTinh() {
         DonVi daChon = list_tinh.getSelectionModel().getSelectedItem();
         list_tinh.setItems(FXCollections.observableArrayList(danhMuc.timTinh(txt_timTinh.getText())));
         if (daChon != null && list_tinh.getItems().contains(daChon)) list_tinh.getSelectionModel().select(daChon);
     }
 
+    /** Nạp xã. */
     private void napXa() {
         DonVi tinh = list_tinh.getSelectionModel().getSelectedItem();
         DonVi daChon = list_xa.getSelectionModel().getSelectedItem();
@@ -88,6 +103,7 @@ public class ChonDiaChiDialog extends Dialog<String> {
         capNhatDiaChi();
     }
 
+    /** Cập nhật địa chỉ. */
     private void capNhatDiaChi() {
         boolean hopLe = list_tinh.getSelectionModel().getSelectedItem() != null
                 && list_xa.getSelectionModel().getSelectedItem() != null;
@@ -95,6 +111,10 @@ public class ChonDiaChiDialog extends Dialog<String> {
         lb_diaChi.setText(hopLe ? ghepDiaChi() : "Chọn tỉnh / thành phố và phường / xã.");
     }
 
+    /**
+     * Ghép địa chỉ chi tiết với đơn vị hành chính đã chọn.
+     * @return địa chỉ đã ghép từ các phần trên biểu mẫu
+     */
     private String ghepDiaChi() {
         DonVi tinh = list_tinh.getSelectionModel().getSelectedItem();
         DonVi xa = list_xa.getSelectionModel().getSelectedItem();
@@ -103,6 +123,10 @@ public class ChonDiaChiDialog extends Dialog<String> {
         return (chiTiet.isEmpty() ? "" : chiTiet + ", ") + xa.getTen() + ", " + tinh.getTen();
     }
 
+    /**
+     * Gán địa chỉ cũ.
+     * @param diaChiCu địa chỉ cũ
+     */
     private void ganDiaChiCu(String diaChiCu) {
         if (diaChiCu == null || diaChiCu.isBlank()) return;
         for (DonVi tinh : danhMuc.timTinh("")) {

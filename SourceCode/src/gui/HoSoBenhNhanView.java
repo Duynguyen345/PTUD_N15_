@@ -2,6 +2,7 @@ package gui;
 
 import bus.BenhNhan_BUS;
 import bus.PhieuKham_BUS;
+import bus.SoThu_BUS;
 import bus.TiepNhan_BUS;
 import entity.BenhNhan;
 import entity.PhieuKham;
@@ -10,15 +11,28 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import main.App;
 import util.FormatUtil;
+import java.time.LocalDate;
 import java.util.List;
 
+/** Màn hình để lễ tân tra cứu, cập nhật hồ sơ bệnh nhân và tiếp nhận khám. */
 public final class HoSoBenhNhanView extends BangNghiepVu {
+    /** Ô nhập tìm. */
     private final TextField tim=field("Nhập tên, SĐT hoặc mã bệnh nhân");
+    /** Tiêu chí đang dùng để tìm hồ sơ. */
     private final ComboBox<TiepNhan_BUS.TieuChiHoSo> tieuChi=new ComboBox<>();
+    /** Độ trễ trước khi tìm lại sau khi người dùng nhập từ khóa. */
     private final javafx.animation.PauseTransition delay=new javafx.animation.PauseTransition(javafx.util.Duration.millis(250));
 
+    /** Nhãn kết quả. */
     private final Label ketQua=new Label();
+    /** Vùng hiển thị tình trạng ca thu ngân. */
+    private final HBox shiftBar=new HBox(12);
+    /** Nội dung báo tình trạng ca hiện tại. */
+    private final Label shiftLabel=new Label();
+    /** Nút nhận ca nút. */
+    private final Button nhanCaBtn=LeTanUI.button("Nhận ca ngay",this::nhanCaNhanh);
 
+    /** Khởi tạo hồ sơ bệnh nhân và gắn các điều khiển. */
     public HoSoBenhNhanView() {
         super("Hồ sơ bệnh nhân");
         getStyleClass().add("reception-screen");setMinWidth(0);
@@ -27,14 +41,21 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         tim.setId("patient-search");tieuChi.setId("patient-criterion");
         tieuChi.getItems().setAll(TiepNhan_BUS.TieuChiHoSo.values());tieuChi.setValue(TiepNhan_BUS.TieuChiHoSo.TAT_CA);
         var search=LeTanUI.button("Tìm kiếm",this::load);search.setId("patient-search-button");search.getStyleClass().add("btn-primary");
-        var addBtn=LeTanUI.button("+ Thêm",()->suaHoSo(null));addBtn.getStyleClass().add("btn-primary");
+        var addBtn=LeTanUI.button("+ Thêm",()->suaHoSo(null));addBtn.getStyleClass().add("btn-success");
         FlowPane bar=new FlowPane(10,10,tieuChi,tim,search,LeTanUI.button("Làm mới",()->{delay.stop();tim.clear();load();}),addBtn);
-        getChildren().add(1,bar);
-        getChildren().add(2,ketQua);
+        nhanCaBtn.getStyleClass().add("btn-primary");
+        shiftLabel.setWrapText(true);
+        var sp=new Region();HBox.setHgrow(sp,Priority.ALWAYS);
+        shiftBar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        shiftBar.getChildren().addAll(shiftLabel,sp,nhanCaBtn);
+        getChildren().add(1,shiftBar);
+        getChildren().add(2,bar);
+        getChildren().add(3,ketQua);
         action("Chi tiết và lịch sử",this::lichSu);
         action("Sửa hồ sơ",()->suaHoSo(benhNhanDaChon()));
         actions.getChildren().forEach(n->n.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull()));
         Button btnHuyCho = LeTanUI.button("Hủy lượt chờ", this::huyCho);
+        btnHuyCho.getStyleClass().add("btn-danger");
         btnHuyCho.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(() -> {
             var r = table.getSelectionModel().getSelectedItem();
             return r == null || !"Chờ khám".equals(r.get(5));
@@ -52,11 +73,61 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         load();
     }
 
+    /**
+     * Đọc hồ sơ bệnh nhân tương ứng với dòng đang chọn.
+     * @return bệnh nhân
+     */
     private BenhNhan benhNhanDaChon() {
         return BenhNhan_BUS.layBenhNhanTheoMa(selected().getFirst());
     }
 
+    /** Hiển thị tình trạng mở quầy và quyền nhận ca của lễ tân. */
+    private void capNhatTrangThaiCa() {
+        try {
+            var open=SoThu_BUS.quayDangMo(App.session).rows();
+            var schedules=SoThu_BUS.lichNhanCa(App.session).rows();
+            if(!open.isEmpty()){
+                var ca=open.getFirst();
+                boolean mine=ca.get(1).equals(App.session.getMaNhanVien());
+                shiftBar.setStyle("-fx-background-color: #ECFDF5; -fx-border-color: #A7F3D0; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 8 14;");
+                shiftLabel.setStyle("-fx-text-fill: #065F46; -fx-font-weight: bold;");
+                shiftLabel.setText(mine
+                        ? "✓ Đang trong ca thu ngân: "+ca.get(0)+" · "+ca.get(2)+" — Sẵn sàng tiếp nhận, thu tiền và chốt ca cuối buổi."
+                        : "Quầy thu ngân đang mở bởi "+ca.get(2)+" ("+ca.get(0)+") — Bạn vẫn có thể tiếp nhận bệnh nhân bình thường.");
+                nhanCaBtn.setVisible(false);nhanCaBtn.setManaged(false);
+            } else if(!schedules.isEmpty()){
+                String caTen=schedules.getFirst().get(0);
+                shiftBar.setStyle("-fx-background-color: #FFFBEB; -fx-border-color: #FCD34D; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 8 14;");
+                shiftLabel.setStyle("-fx-text-fill: #92400E; -fx-font-weight: bold;");
+                shiftLabel.setText("⚠ Chưa nhận ca thu ngân (Ca "+caTen+" hôm nay) — Nên bấm Nhận ca ngay từ đầu buổi để thu tiền liên thông sau khi bác sĩ khám.");
+                nhanCaBtn.setVisible(true);nhanCaBtn.setManaged(true);
+            } else {
+                shiftBar.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #E2E8F0; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 8 14;");
+                shiftLabel.setStyle("-fx-text-fill: #475569;");
+                shiftLabel.setText("Chưa có ca thu ngân đang mở (bạn chưa được phân ca hiện tại — vẫn tiếp nhận được bệnh nhân, cần phân ca để thu tiền).");
+                nhanCaBtn.setVisible(false);nhanCaBtn.setManaged(false);
+            }
+        } catch(RuntimeException ignored) {
+            shiftBar.setVisible(false);shiftBar.setManaged(false);
+        }
+    }
+
+    /** Cho lễ tân nhận ca từ màn hình hồ sơ bệnh nhân. */
+    private void nhanCaNhanh() {
+        var ds=SoThu_BUS.lichNhanCa(App.session).rows();
+        if(ds.isEmpty()) throw new IllegalStateException("Bạn chưa được quản lý phân ca hiện tại.");
+        var shift=new ComboBox<String>();for(var r:ds)shift.getItems().add(r.get(0));shift.getSelectionModel().selectFirst();
+        LocalDate day=LocalDate.now();
+        LeTanUI.form(getScene()==null?null:getScene().getWindow(),"Nhận ca thu ngân đầu buổi","Xác nhận nhận ca",()->{
+            SoThu_BUS.nhanCa(App.session,day,shift.getValue());
+            capNhatTrangThaiCa();
+        },"Nhân viên",new Label(App.session.getHoTen()),"Ngày làm việc",new Label(FormatUtil.ngay(day)),"Ca được phân công",shift,
+                "Quy trình chuẩn",LeTanUI.label("Nhận ca đầu buổi để tiếp nhận bệnh nhân → bác sĩ khám → quay lại thu tiền ngay → cuối buổi đối chiếu và chốt ca.","reception-muted"));
+    }
+
+    /** Cập nhật trạng thái quầy và nạp danh sách bệnh nhân theo tiêu chí tìm. */
     private void load() {
+        capNhatTrangThaiCa();
         delay.stop();
         var selected=table.getSelectionModel().getSelectedItem();
         String selectedId=selected==null?null:selected.getFirst();
@@ -78,6 +149,11 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         @SuppressWarnings("unchecked")
         TableColumn<List<String>,String> trangThaiCol=(TableColumn<List<String>,String>)(TableColumn<?,?>)table.getColumns().get(5);
         trangThaiCol.setCellFactory(col->new TableCell<>() {
+            /**
+             * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+             * @param item giá trị của dòng đang hiển thị
+             * @param empty ô đang trống
+             */
             protected void updateItem(String item,boolean empty) {
                 super.updateItem(item,empty);
                 setText(null);
@@ -90,6 +166,11 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         @SuppressWarnings("unchecked")
         TableColumn<List<String>,String> hen=(TableColumn<List<String>,String>)(TableColumn<?,?>)table.getColumns().get(6);
         hen.setCellFactory(col->new TableCell<>() {
+            /**
+             * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+             * @param item giá trị của dòng đang hiển thị
+             * @param empty ô đang trống
+             */
             protected void updateItem(String item,boolean empty) {
                 super.updateItem(item,empty);
                 setText(null);
@@ -102,8 +183,14 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         var col=new TableColumn<List<String>,Void>("Thao tác");
         col.setPrefWidth(180);col.setMinWidth(175);
         col.setCellFactory(c->new TableCell<>() {
+            /** Nút tiếp nhận bệnh nhân của dòng hiện tại. */
             final Button btn=button("+ Tiếp nhận khám",()->tiepNhan(BenhNhan_BUS.layBenhNhanTheoMa(getTableRow().getItem().getFirst())));
             { btn.getStyleClass().add("btn-primary"); }
+            /**
+             * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+             * @param value giá trị cần xử lý
+             * @param empty ô đang trống
+             */
             protected void updateItem(Void value,boolean empty) {
                 super.updateItem(value,empty);
                 var row=empty?null:getTableView().getItems().get(getIndex());
@@ -117,6 +204,7 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         actions.setVisible(true); actions.setManaged(true);
     }
 
+    /** Hủy lượt chờ. */
     private void huyCho() {
         var row = selected();
         if (!"Chờ khám".equals(row.get(5)))
@@ -133,6 +221,10 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
                 "Lưu ý", LeTanUI.label("Chỉ hủy được phiếu Chờ khám chưa vào ghế. Thao tác được ghi vào Nhật ký nghiệp vụ và mở khóa tiếp nhận lại.", "reception-muted"));
     }
 
+    /**
+     * Mở biểu mẫu thêm hoặc sửa bệnh nhân và đối chiếu khi trùng thông tin định danh.
+     * @param cu bệnh nhân
+     */
     private void suaHoSo(BenhNhan cu) {
         boolean moi=cu==null;
         TextField ten=field("Họ tên"),sdt=field("Số điện thoại"),diaChi=field("Địa chỉ"),diUng=field("VD: Không, hoặc dị ứng Penicillin / thuốc tê");
@@ -202,16 +294,44 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         });
     }
 
+    /**
+     * Thông tin bác sĩ trực, phòng được phân và số bệnh nhân đang chờ.
+     * @param ma mã định danh cần xử lý
+     * @param hoTen họ tên
+     * @param maPhong mã phòng
+     * @param tenPhong tên phòng
+     * @param dangKham đang khám
+     * @param cho chờ
+     * @param ca ca làm việc
+     */
     private record BacSiCa(String ma, String hoTen, String maPhong, String tenPhong, boolean dangKham, int cho, String ca) {
+        /**
+         * Tạo nhãn trạng thái đang khám hoặc đang trống của bác sĩ trực.
+         * @return chuỗi trạng thái văn bản
+         */
         String trangThaiText() { return dangKham ? "Đang khám" : "Đang trống"; }
+        /**
+         * Tạo chuỗi hiển thị cho bác sĩ ca.
+         * @return chuỗi biểu diễn dùng để hiển thị
+         */
         @Override public String toString() {
             String phongPart = (maPhong == null || maPhong.isBlank()) ? "Chưa gán phòng" : maPhong;
             return ma + " - " + hoTen + " - " + phongPart + " (" + trangThaiText() + " | Chờ: " + cho + ")";
         }
     }
 
+    /**
+     * Hiển thị bác sĩ, phòng và số lượt chờ trong hộp chọn.
+     * @param isButtonCell true khi đây là ô hiển thị giá trị đang chọn
+     * @return ô hiển thị một mục
+     */
     private static ListCell<BacSiCa> bacSiCell(boolean isButtonCell) {
         return new ListCell<>() {
+            /**
+             * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+             * @param item giá trị của dòng đang hiển thị
+             * @param empty ô đang trống
+             */
             @Override protected void updateItem(BacSiCa item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
@@ -236,10 +356,20 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         };
     }
 
+    /**
+     * Mở phiếu tiếp nhận từ danh sách hồ sơ bệnh nhân.
+     * @param bn bệnh nhân được chọn trong danh sách
+     */
     private void tiepNhan(BenhNhan bn) {
         moTiepNhan(getScene() == null ? null : getScene().getWindow(), bn, this::load);
     }
 
+    /**
+     * Cho lễ tân chọn bác sĩ trực và xác nhận lập phiếu khám cho bệnh nhân.
+     * @param owner cửa sổ mở biểu mẫu, có thể là {@code null}
+     * @param bn bệnh nhân cần tiếp nhận
+     * @param onDone thao tác làm mới màn hình sau khi đóng biểu mẫu, có thể là {@code null}
+     */
     static void moTiepNhan(javafx.stage.Window owner, BenhNhan bn, Runnable onDone) {
         var hen=TiepNhan_BUS.lichCuaKhach(App.session,bn.getMaBenhNhan()).rows();
         var lich=hen.isEmpty()?null:hen.getFirst();
@@ -283,6 +413,7 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
             }
             String tenP = sel.tenPhong().isBlank() ? sel.maPhong() : sel.maPhong() + " - " + sel.tenPhong();
             phongAuto.setText(tenP + " (Theo lịch trực ca " + sel.ca().toLowerCase() + ")");
+            // Số trên biểu mẫu là dự kiến, số chính thức lấy từ phiếu sau khi lưu.
             var id = TiepNhan_BUS.soDuKien(App.session, sel.maPhong());
             so.setText(id.get(0) + "   ·   STT " + String.format("%03d", Integer.parseInt(id.get(1))) + " (dự kiến)");
         };
@@ -290,6 +421,7 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         if(lich!=null) bs.getItems().stream().filter(b->b.ma().equals(lich.get(1))).findFirst().ifPresent(bs::setValue);
         capNhatPhongVaSo.run();
 
+        // Nếu bác sĩ theo hẹn ngoài ca, lễ tân có thể bỏ liên kết hẹn để chọn bác sĩ đang trực.
         boolean bsHenNgoaiCa = lich != null && bs.getItems().stream().noneMatch(b -> b.ma().equals(lich.get(1)));
         CheckBox boLienKetHen = new CheckBox("Bác sĩ theo lịch hẹn hiện ngoài ca — tiếp nhận sang bác sĩ trực hiện tại (bỏ liên kết lịch hẹn cũ)");
         boLienKetHen.setWrapText(true);
@@ -330,7 +462,8 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
         Label trangThaiBadge = new Label("Chờ khám");
         trangThaiBadge.getStyleClass().addAll("status-pill", "badge-cho");
 
-        PhieuKham[] pk={null};
+        // Giữ phiếu do tầng nghiệp vụ trả về để hiển thị kết quả sau khi đóng biểu mẫu.
+        PhieuKham[] phieuDaLap = {null};
         Dialog<Void> dlg=new Dialog<>();
         if(owner!=null)dlg.initOwner(owner);
         dlg.setTitle("Tiếp nhận khám");dlg.setResizable(true);
@@ -360,38 +493,33 @@ public final class HoSoBenhNhanView extends BangNghiepVu {
             try {
                 if(bs.getValue()==null) throw new IllegalArgumentException("Vui lòng chọn bác sĩ phụ trách trong ca trực.");
                 String maHenTruyen = (lich == null || boLienKetHen.isSelected()) ? null : lich.getFirst();
-                pk[0]=PhieuKham_BUS.lapPhieuKham(App.session,bn,bs.getValue().ma(),maPhongChon[0],lyDo.getText(),maHenTruyen);
+                phieuDaLap[0] = PhieuKham_BUS.lapPhieuKham(App.session, bn, bs.getValue().ma(),
+                        maPhongChon[0], lyDo.getText(), maHenTruyen);
             } catch(RuntimeException ex){
                 e.consume();error.setText(ex.getMessage());error.setManaged(true);error.setVisible(true);
             }
         });
         dlg.showAndWait();
         if(onDone != null) onDone.run();
-        if(pk[0]!=null) {
-            Dialog<Void> previewDlg=new Dialog<>();
-            if(owner!=null)previewDlg.initOwner(owner);
-            previewDlg.setTitle("Phiếu tiếp nhận · "+pk[0].getMaPhieuKham());
-            previewDlg.setResizable(true);
-            previewDlg.getDialogPane().getStylesheets().add(App.class.getResource("/gui/ungdung.css").toExternalForm());
-            previewDlg.getDialogPane().getStyleClass().add("reception-dialog");
-            var sheet=PhieuTiepNhanView.tao(pk[0],bn,App.session);
-            var scroll=new ScrollPane(sheet);scroll.setPrefViewportWidth(800);scroll.setPrefViewportHeight(560);scroll.setFitToWidth(true);
-            Button print=button("In phiếu",()->{
-                var job=javafx.print.PrinterJob.createPrinterJob();
-                if(job==null) throw new IllegalStateException("Chưa có máy in.");
-                if(!job.showPrintDialog(owner)) return;
-                var page=PhieuTiepNhanView.tao(pk[0],bn,App.session);
-                var layout=job.getJobSettings().getPageLayout();
-                double scale=Math.min(layout.getPrintableWidth()/760,layout.getPrintableHeight()/1075);
-                page.getTransforms().add(new javafx.scene.transform.Scale(scale,scale));
-                if(job.printPage(page)) job.endJob();else job.cancelJob();
-            });
-            print.getStyleClass().add("btn-primary");
-            previewDlg.getDialogPane().setContent(new VBox(10,LeTanUI.label("STT "+String.format("%03d",pk[0].getSoThuTu())+" · "+pk[0].getPhong().getTenPhong(),"reception-section"),scroll,new HBox(print)));
-            previewDlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);previewDlg.showAndWait();
+        if (phieuDaLap[0] != null) {
+            hienThiTiepNhanThanhCong(phieuDaLap[0]);
         }
     }
 
+    /**
+     * Báo cho lễ tân số thứ tự và phòng khám đã cấp cho bệnh nhân.
+     * @param phieuKham phiếu đã được lập thành công
+     */
+    private static void hienThiTiepNhanThanhCong(PhieuKham phieuKham) {
+        String noiDung = "Đã tiếp nhận · STT " + phieuKham.getSoThuTu()
+                + " · " + phieuKham.getPhong().getTenPhong();
+        Alert thongBao = new Alert(Alert.AlertType.INFORMATION, noiDung, ButtonType.OK);
+        thongBao.setTitle("Thành công");
+        thongBao.setHeaderText(thongBao.getTitle());
+        thongBao.showAndWait();
+    }
+
+    /** Mở hồ sơ và các lượt khám đã lưu của bệnh nhân đang chọn. */
     private void lichSu() {
         BenhNhan bn=benhNhanDaChon();
         StringBuilder text=new StringBuilder(bn.getHoTen()+" · "+bn.getMaBenhNhan()+"\nSĐT: "+bn.getSoDienThoai()+"\nĐịa chỉ: "+java.util.Objects.toString(bn.getDiaChi(),"")+"\n");
