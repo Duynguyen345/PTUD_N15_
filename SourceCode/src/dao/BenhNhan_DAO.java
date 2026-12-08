@@ -9,10 +9,17 @@ import java.util.ArrayList;
 import connectDB.ConnectDB;
 import entity.BenhNhan;
 
+/** Đọc và ghi dữ liệu bệnh nhân trong SQL Server. */
 public class BenhNhan_DAO {
 
+    /** Các cột dùng chung khi đọc dữ liệu. */
     private static final String COLS = "maBenhNhan, hoTen, soDienThoai, cccd, ngaySinh, diaChi, tienSuDiUng, gioiTinh";
 
+    /**
+     * Chuyển dòng kết quả hiện tại thành bệnh nhân.
+     * @param rs dòng hiện tại của kết quả truy vấn
+     * @return bệnh nhân
+     */
     private static BenhNhan map(ResultSet rs) throws SQLException {
         BenhNhan bn = new BenhNhan(rs.getString("maBenhNhan"), rs.getString("hoTen"), rs.getString("soDienThoai"),
                 rs.getString("cccd"), rs.getDate("ngaySinh").toLocalDate(), rs.getString("diaChi"),
@@ -20,7 +27,12 @@ public class BenhNhan_DAO {
         bn.setGioiTinh(rs.getString("gioiTinh"));
         return bn;
     }
-    /** Tìm theo tên, giới hạn số dòng ngay tại SQL. */
+    /**
+     * Tìm theo tên, giới hạn số dòng ngay tại SQL.
+     * @param tuKhoa chuỗi tìm theo tiêu chí đã chọn
+     * @param gioiHan số kết quả tối đa
+     * @return danh sách bệnh nhân
+     */
     public static ArrayList<BenhNhan> timBenhNhanTheoTen(String tuKhoa, int gioiHan) {
         String sql = "SELECT " + COLS + " FROM BenhNhan"
                 + " WHERE hoTen COLLATE Latin1_General_CI_AI LIKE ?"
@@ -39,6 +51,11 @@ public class BenhNhan_DAO {
         return ds;
     }
 
+    /**
+     * Thêm bệnh nhân.
+     * @param con kết nối JDBC đang dùng
+     * @param bn bệnh nhân
+     */
     public static void themBenhNhan(Connection con, BenhNhan bn) throws SQLException {
         String sql = "INSERT INTO BenhNhan (maBenhNhan, hoTen, soDienThoai, cccd, ngaySinh, diaChi, tienSuDiUng, gioiTinh)"
                 + " VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
@@ -55,7 +72,12 @@ public class BenhNhan_DAO {
         }
     }
 
-    /** Kiểm tra mã trong cùng transaction cấp mã để bỏ qua các mã đã có từ dữ liệu seed/cũ. */
+    /**
+     * Kiểm tra mã trong cùng transaction cấp mã để bỏ qua các mã đã có từ dữ liệu seed/cũ.
+     * @param con kết nối JDBC đang dùng
+     * @param maBenhNhan mã bệnh nhân
+     * @return true nếu tìm thấy bản ghi phù hợp
+     */
     public static boolean tonTaiMa(Connection con, String maBenhNhan) throws SQLException {
         String sql = "SELECT 1 FROM BenhNhan WHERE maBenhNhan = ?";
         try (PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -66,6 +88,11 @@ public class BenhNhan_DAO {
         }
     }
 
+    /**
+     * Sửa bệnh nhân.
+     * @param con kết nối JDBC đang dùng
+     * @param bn bệnh nhân
+     */
     public static void suaBenhNhan(Connection con, BenhNhan bn) throws SQLException {
         String sql = "UPDATE BenhNhan SET hoTen = ?, soDienThoai = ?, cccd = ?, ngaySinh = ?, diaChi = ?,"
                 + " tienSuDiUng = ?, gioiTinh=? WHERE maBenhNhan = ?";
@@ -82,6 +109,7 @@ public class BenhNhan_DAO {
         }
     }
 
+    /** @return danh sách hồ sơ bệnh nhân trong kho dữ liệu */
     public static ArrayList<BenhNhan> getAllBenhNhan() {
         String sql = "SELECT " + COLS + " FROM BenhNhan ORDER BY maBenhNhan DESC";
         ArrayList<BenhNhan> ds = new ArrayList<>();
@@ -96,6 +124,11 @@ public class BenhNhan_DAO {
         return ds;
     }
 
+    /**
+     * Lấy bệnh nhân theo mã.
+     * @param maBenhNhan mã bệnh nhân
+     * @return bệnh nhân
+     */
     public static BenhNhan layBenhNhanTheoMa(String maBenhNhan) {
         String sql = "SELECT " + COLS + " FROM BenhNhan WHERE maBenhNhan = ?";
         Connection con = ConnectDB.getInstance().getConnection();
@@ -112,6 +145,11 @@ public class BenhNhan_DAO {
         return null;
     }
 
+    /**
+     * Lấy bệnh nhân theo số điện thoại.
+     * @param soDienThoai số điện thoại liên hệ
+     * @return danh sách bệnh nhân
+     */
     public static ArrayList<BenhNhan> layBenhNhanTheoSDT(String soDienThoai) {
         String sql = "SELECT " + COLS + " FROM BenhNhan WHERE soDienThoai = ?";
         ArrayList<BenhNhan> ds = new ArrayList<>();
@@ -129,7 +167,11 @@ public class BenhNhan_DAO {
         return ds;
     }
 
-    /** Tim ten o SQL (khong nap toan bo ho so len ung dung); khong phan biet dau/tieng hoa. */
+    /**
+     * Tra tên bệnh nhân tại SQL Server, bỏ qua khác biệt về dấu và chữ hoa.
+     * @param tuKhoa chuỗi tìm theo tiêu chí đã chọn
+     * @return danh sách bệnh nhân
+     */
     public static ArrayList<BenhNhan> timBenhNhanTheoTen(String tuKhoa) {
         String sql = "SELECT " + COLS + " FROM BenhNhan"
                 + " WHERE hoTen COLLATE Latin1_General_CI_AI LIKE ? ORDER BY maBenhNhan DESC";
@@ -146,7 +188,12 @@ public class BenhNhan_DAO {
         return ds;
     }
 
-    /** Goi y theo ma, so dien thoai hoac ten; gioi han ket qua ngay tai SQL. */
+    /**
+     * Gợi ý hồ sơ theo mã, số điện thoại hoặc tên và giới hạn số dòng ngay tại SQL Server.
+     * @param tuKhoa chuỗi tìm theo tiêu chí đã chọn
+     * @param gioiHan số kết quả tối đa
+     * @return danh sách bệnh nhân
+     */
     public static ArrayList<BenhNhan> goiYBenhNhan(String tuKhoa, int gioiHan) {
         String sql = "SELECT " + COLS + " FROM BenhNhan"
                 + " WHERE maBenhNhan = ? OR soDienThoai LIKE ?"
@@ -171,6 +218,11 @@ public class BenhNhan_DAO {
         return ds;
     }
 
+    /**
+     * Tra hồ sơ theo số căn cước để nhận diện bệnh nhân đã đăng ký.
+     * @param cccd số căn cước công dân
+     * @return bệnh nhân
+     */
     public static BenhNhan layBenhNhanTheoCCCD(String cccd) {
         String sql = "SELECT " + COLS + " FROM BenhNhan WHERE cccd = ?";
         Connection con = ConnectDB.getInstance().getConnection();
@@ -187,6 +239,10 @@ public class BenhNhan_DAO {
         return null;
     }
 
+    /**
+     * Đếm tổng số hồ sơ bệnh nhân trong bảng.
+     * @return số bản ghi phù hợp
+     */
     public static int demTong() {
         String sql = "SELECT COUNT(*) FROM BenhNhan";
         Connection con = ConnectDB.getInstance().getConnection();
@@ -199,8 +255,12 @@ public class BenhNhan_DAO {
 
 
 
-    /** Danh sach rut gon cho GOI Y type-ahead (Gop y GV P2-5: goi y "thuong xuyen/gan day").
-     *  Chi TOP N theo ma giam dan — moi tao cap nhat thi hay doi, phuc vu le tan tiep benh moi. */
+    /**
+     * Danh sach rut gon cho GOI Y type-ahead (Gop y GV P2-5: goi y "thuong xuyen/gan day").
+     * Chi TOP N theo ma giam dan — moi tao cap nhat thi hay doi, phuc vu le tan tiep benh moi.
+     * @param gioiHan số kết quả tối đa
+     * @return danh sách bệnh nhân
+     */
     public static ArrayList<BenhNhan> layBenhNhanMoiNhat(int gioiHan) {
         String sql = "SELECT " + COLS + " FROM BenhNhan ORDER BY maBenhNhan DESC"
                 + " OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY";
@@ -219,8 +279,12 @@ public class BenhNhan_DAO {
         return ds;
     }
 
-    /** (Dashboard lễ tân) Bệnh nhân tạo HÔM NAY mà chưa thanh toán phí khám nào còn hiệu lực
-     *  — danh sách việc cần làm "chờ thu phí" của lễ tân. */
+    /**
+     * (Dashboard lễ tân) Bệnh nhân tạo HÔM NAY mà chưa thanh toán phí khám nào còn hiệu lực
+     * — danh sách việc cần làm "chờ thu phí" của lễ tân.
+     * @param mauMaHomNay mẫu mã cần cấp trong ngày
+     * @return danh sách bệnh nhân
+     */
     public static ArrayList<BenhNhan> layChoThuPhiHomNay(String mauMaHomNay) {
         String sql = "SELECT bn.maBenhNhan, bn.hoTen, bn.soDienThoai, bn.cccd, bn.ngaySinh, bn.diaChi, bn.tienSuDiUng, bn.gioiTinh"
                 + " FROM BenhNhan bn"
@@ -244,6 +308,13 @@ public class BenhNhan_DAO {
         return ds;
     }
 
+    /**
+     * Tra cứu hồ sơ theo tiêu chí người dùng chọn.
+     * @param tu từ khóa cần tìm
+     * @param trang trang cần hiển thị
+     * @param bs mã bác sĩ
+     * @return danh sách bệnh nhân
+     */
     public static ArrayList<BenhNhan> timTheoTieuChi(String tu, int trang, String bs) {
         String sql = "SELECT " + COLS + " FROM BenhNhan WHERE (maBenhNhan=? OR soDienThoai=?"
                 + " OR REPLACE(hoTen,N'đ',N'd') COLLATE Latin1_General_CI_AI LIKE ? ESCAPE '~') AND EXISTS(SELECT 1 FROM PhieuKham p WHERE p.maBenhNhan=BenhNhan.maBenhNhan AND p.maNhanVien=?)"
@@ -264,5 +335,6 @@ public class BenhNhan_DAO {
         }
         return ds;
     }
+    /** Dùng lớp qua các thành viên tĩnh. */
     private BenhNhan_DAO() { }
 }

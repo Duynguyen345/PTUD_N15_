@@ -21,6 +21,7 @@ import entity.NhanVien;
 
 /** Nạp hóa đơn cùng chi tiết bằng một truy vấn, không truy vấn lại từng hóa đơn. */
 public class HoaDon_DAO {
+    /** Phần truy vấn dùng chung cho các bộ lọc. */
     private static final String SELECT = "SELECT hd.maHoaDon, hd.ngayThu, hd.hinhThucThanhToan,"
             + " hd.daThanhToan, hd.tienKhachDua, hd.maBenhNhan, hd.maNhanVien, hd.maPhieuKham,"
             + " bn.hoTen AS tenBenhNhan, bn.soDienThoai AS bnSdt, nv.hoTen AS tenNhanVien,"
@@ -30,6 +31,11 @@ public class HoaDon_DAO {
             + " LEFT JOIN ChiTietHoaDon ct ON ct.maHoaDon = hd.maHoaDon"
             + " LEFT JOIN DichVu dv ON dv.maDichVu = ct.maDichVu";
 
+    /**
+     * Chuyển dòng kết quả hiện tại thành hóa đơn.
+     * @param rs dòng hiện tại của kết quả truy vấn
+     * @return hóa đơn
+     */
     private static HoaDon map(ResultSet rs) throws SQLException {
         HoaDon hd = new HoaDon(rs.getString("maHoaDon"));
         Timestamp ngayThu = rs.getTimestamp("ngayThu");
@@ -48,6 +54,13 @@ public class HoaDon_DAO {
         return hd;
     }
 
+    /**
+     * Gắn tham số và đọc các dòng kết quả của câu truy vấn.
+     * @param dieuKien điều kiện
+     * @param sapXep sắp xếp
+     * @param thamSo tham số
+     * @return danh sách hóa đơn
+     */
     private static ArrayList<HoaDon> truyVan(String dieuKien, String sapXep, Object... thamSo) {
         Map<String, HoaDon> hoaDons = new LinkedHashMap<>();
         Map<String, Boolean> daThanhToan = new LinkedHashMap<>();
@@ -84,6 +97,11 @@ public class HoaDon_DAO {
         return new ArrayList<>(hoaDons.values());
     }
 
+    /**
+     * Thêm hóa đơn.
+     * @param con kết nối JDBC đang dùng
+     * @param hd hóa đơn
+     */
     public static void themHoaDon(Connection con, HoaDon hd) throws SQLException {
         String sql = "INSERT INTO HoaDon (maHoaDon, ngayThu, hinhThucThanhToan, daThanhToan, tienKhachDua,"
                 + " maBenhNhan, maNhanVien, maPhieuKham) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
@@ -100,7 +118,12 @@ public class HoaDon_DAO {
         }
     }
 
-    /** Bỏ qua mã đã có khi bộ đếm chưa đồng bộ với dữ liệu hóa đơn cũ. */
+    /**
+     * Bỏ qua mã đã có khi bộ đếm chưa đồng bộ với dữ liệu hóa đơn cũ.
+     * @param con kết nối JDBC đang dùng
+     * @param maHoaDon mã hóa đơn
+     * @return true nếu tìm thấy bản ghi phù hợp
+     */
     public static boolean tonTaiMa(Connection con, String maHoaDon) throws SQLException {
         String sql = "SELECT 1 FROM HoaDon WHERE maHoaDon = ?";
         try (PreparedStatement pstm = con.prepareStatement(sql)) {
@@ -111,12 +134,21 @@ public class HoaDon_DAO {
         }
     }
 
+    /**
+     * Lấy hóa đơn theo mã.
+     * @param maHoaDon mã hóa đơn
+     * @return hóa đơn
+     */
     public static HoaDon layHoaDonTheoMa(String maHoaDon) {
         var ds = truyVan("hd.maHoaDon = ?", "hd.maHoaDon", maHoaDon);
         return ds.isEmpty() ? null : ds.getFirst();
     }
 
-    /** Hóa đơn phí khám đã thu, chưa được dùng để lập phiếu. */
+    /**
+     * Hóa đơn phí khám đã thu, chưa được dùng để lập phiếu.
+     * @param maBenhNhan mã bệnh nhân
+     * @return hóa đơn
+     */
     public static HoaDon layHoaDonPhiChuaDungTheoBN(String maBenhNhan) {
         String dieuKien = "hd.maHoaDon = (SELECT TOP 1 h.maHoaDon FROM HoaDon h"
                 + " WHERE h.maBenhNhan = ? AND h.daThanhToan = 1 AND h.maPhieuKham IS NULL"
@@ -128,23 +160,39 @@ public class HoaDon_DAO {
         return ds.isEmpty() ? null : ds.getFirst();
     }
 
+    /**
+     * Lấy hóa đơn theo phiếu.
+     * @param maPhieuKham mã phiếu khám
+     * @return hóa đơn
+     */
     public static HoaDon layHoaDonTheoPhieu(String maPhieuKham) {
         var ds = truyVan("hd.maPhieuKham = ?", "hd.maHoaDon", maPhieuKham);
         return ds.isEmpty() ? null : ds.getFirst();
     }
 
+    /**
+     * Lấy hóa đơn đã thu hôm nay.
+     * @param homNay hôm nay
+     * @return danh sách hóa đơn
+     */
     public static ArrayList<HoaDon> layHoaDonDaThuHomNay(LocalDate homNay) {
         return truyVan("hd.daThanhToan = 1 AND hd.ngayThu >= ? AND hd.ngayThu < ?",
                 "hd.ngayThu, hd.maHoaDon", Timestamp.valueOf(homNay.atStartOfDay()),
                 Timestamp.valueOf(homNay.plusDays(1).atStartOfDay()));
     }
 
-    /** Khoảng thời gian của ca, kể cả ca qua nửa đêm. */
+    /**
+     * Khoảng thời gian của ca, kể cả ca qua nửa đêm.
+     * @param tu thời điểm bắt đầu
+     * @param den thời điểm kết thúc
+     * @return danh sách hóa đơn
+     */
     public static ArrayList<HoaDon> layHoaDonTrongKhoang(LocalDateTime tu, LocalDateTime den) {
         return truyVan("hd.daThanhToan = 1 AND hd.ngayThu >= ? AND hd.ngayThu <= ?",
                 "hd.ngayThu, hd.maHoaDon", Timestamp.valueOf(tu), Timestamp.valueOf(den));
     }
 
+    /** Dùng lớp qua các thành viên tĩnh. */
     private HoaDon_DAO() {
     }
 }

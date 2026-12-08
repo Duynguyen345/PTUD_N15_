@@ -10,11 +10,18 @@ import connectDB.ConnectDB;
 import entity.CaThuNgan;
 import entity.NhanVien;
 
+/** Đọc và ghi dữ liệu ca thu ngân trong SQL Server. */
 public class CaThuNgan_DAO {
 
+    /** Các cột dùng chung khi đọc dữ liệu. */
     private static final String COLS = "c.maCa, c.maNhanVien, c.thoiGianMo, c.thoiGianChot,"
             + " c.doanhThuDichVu, c.phiThuHo, c.trangThai, nv.hoTen AS tenNhanVien";
 
+    /**
+     * Chuyển dòng kết quả hiện tại thành ca thu ngân.
+     * @param rs dòng hiện tại của kết quả truy vấn
+     * @return ca thu ngân
+     */
     private static CaThuNgan map(ResultSet rs) throws SQLException {
         CaThuNgan ca = new CaThuNgan(rs.getString("maCa"));
         NhanVien nv = new NhanVien(rs.getString("maNhanVien"));
@@ -30,7 +37,10 @@ public class CaThuNgan_DAO {
         return ca;
     }
 
-    /** Ca đang mở (toàn quầy — 1 ca duy nhất). */
+    /**
+     * Ca đang mở (toàn quầy — 1 ca duy nhất).
+     * @return ca thu ngân
+     */
     public static CaThuNgan layCaDangMo() {
         String sql = "SELECT " + COLS + " FROM CaThuNgan c"
                 + " JOIN NhanVien nv ON nv.maNhanVien = c.maNhanVien"
@@ -43,6 +53,12 @@ public class CaThuNgan_DAO {
         }
     }
 
+    /**
+     * Kiểm tra mã định danh đã có trong bảng.
+     * @param con kết nối JDBC đang dùng
+     * @param maCa mã ca
+     * @return true nếu tìm thấy bản ghi phù hợp
+     */
     public static boolean tonTaiMa(Connection con, String maCa) throws SQLException {
         try (PreparedStatement p = con.prepareStatement("SELECT 1 FROM CaThuNgan WHERE maCa = ?")) {
             p.setString(1, maCa);
@@ -50,6 +66,11 @@ public class CaThuNgan_DAO {
         }
     }
 
+    /**
+     * Ghi thông tin mở ca thu ngân vào cơ sở dữ liệu.
+     * @param con kết nối JDBC đang dùng
+     * @param ca ca thu ngân cần xử lý
+     */
     public static void themCa(Connection con, CaThuNgan ca) throws SQLException {
         try (PreparedStatement pstm = con.prepareStatement(
                 "INSERT INTO CaThuNgan (maCa, maNhanVien, thoiGianMo, trangThai) VALUES (?, ?, ?, N'DANG_MO')")) {
@@ -60,7 +81,15 @@ public class CaThuNgan_DAO {
         }
     }
 
-    /** Chốt ca: ghi snapshot doanh thu + thời gian chốt (conditional UPDATE — chỉ chốt khi ĐANG_MO). */
+    /**
+     * Chốt ca: ghi snapshot doanh thu + thời gian chốt (conditional UPDATE — chỉ chốt khi ĐANG_MO).
+     * @param con kết nối JDBC đang dùng
+     * @param maCa mã ca
+     * @param thoiGianChot thời gian chốt
+     * @param doanhThuDichVu doanh thu dịch vụ
+     * @param phiThuHo phí thu hộ
+     * @return số bản ghi bị tác động
+     */
     public static int chotCa(Connection con, String maCa, Timestamp thoiGianChot,
                              java.math.BigDecimal doanhThuDichVu, java.math.BigDecimal phiThuHo) throws SQLException {
         try (PreparedStatement pstm = con.prepareStatement(
@@ -74,7 +103,11 @@ public class CaThuNgan_DAO {
         }
     }
 
-    /** Lịch sử ca (mới nhất trước) — màn Chốt ca. */
+    /**
+     * Lịch sử ca (mới nhất trước) — màn Chốt ca.
+     * @param gioiHan số kết quả tối đa
+     * @return danh sách ca thu ngân
+     */
     public static ArrayList<CaThuNgan> layLichSu(int gioiHan) {
         String sql = "SELECT " + COLS + " FROM CaThuNgan c"
                 + " JOIN NhanVien nv ON nv.maNhanVien = c.maNhanVien"
@@ -94,5 +127,6 @@ public class CaThuNgan_DAO {
         return ds;
     }
 
+    /** Dùng lớp qua các thành viên tĩnh. */
     private CaThuNgan_DAO() { }
 }
