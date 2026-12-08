@@ -14,13 +14,22 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/** Xuất bảng kê ca dạng OOXML (.xlsx), giữ tiền/ngày là ô số và mã là ô chữ. */
+/** Ghi bảng kê ca thu ngân thành tệp Excel có cột ngày, số tiền và dòng tổng. */
 public final class BangKeCaExcel {
+    /** Không gian tên XML của bảng tính Excel. */
     private static final String NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    /** Khai báo XML cho các tệp thành phần của bảng tính. */
     private static final String XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
 
+    /** Dùng lớp qua các thành viên tĩnh. */
     private BangKeCaExcel() { }
 
+    /**
+     * Xuất bảng kê ca thu ngân ra tệp Excel.
+     * @param tep đường dẫn tệp Excel đích
+     * @param ca dòng thông tin ca thu ngân
+     * @param dotThu các lần thu tiền của ca
+     */
     public static void luu(Path tep, List<String> ca, List<List<String>> dotThu) throws IOException {
         if (ca == null || ca.isEmpty()) throw new IllegalArgumentException(MaThongBao.LT04);
         // Hoàn thiện tệp tạm trước khi thay đích; lỗi ghi không làm hỏng bảng kê đã có.
@@ -58,6 +67,12 @@ public final class BangKeCaExcel {
         }
     }
 
+    /**
+     * Tạo nội dung trang tính từ dữ liệu ca và các lần thu tiền.
+     * @param ca dòng thông tin ca thu ngân
+     * @param ds danh sách danh sách văn bản
+     * @return nội dung XML của trang tính bảng kê
+     */
     private static String trangTinh(List<String> ca, List<List<String>> ds) {
         StringBuilder s = new StringBuilder("<worksheet xmlns=\"" + NS + "\">");
         s.append("<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>")
@@ -110,30 +125,70 @@ public final class BangKeCaExcel {
         return s.toString();
     }
 
+    /**
+     * Phân tích chuỗi thời điểm từ bảng kê thành ngày giờ.
+     * @param value giá trị cần xử lý
+     * @return ngày giờ
+     */
     private static LocalDateTime thoiDiem(String value) {
         return LocalDateTime.parse(value.replace(' ','T'));
     }
 
+    /**
+     * Tạo dòng có nhãn và giá trị văn bản trong bảng kê.
+     * @param dong chỉ số dòng trong bảng kê
+     * @param nhan nhãn hiển thị
+     * @param giaTri giá trị của trường
+     * @return nội dung XML của dòng nhãn và giá trị
+     */
     private static String hangChu(int dong, String nhan, String giaTri) {
         return "<row r=\"" + dong + "\">" + chu("A" + dong, nhan, 0) + chu("C" + dong, giaTri, 0) + "</row>";
     }
 
+    /**
+     * Tạo ô tổng của cột tiền trên các dòng bảng kê.
+     * @param cot cột đang xét
+     * @param dong dòng chứa công thức tổng
+     * @param cuoi số dòng cuối trong vùng cộng
+     * @param giaTri giá trị của trường
+     * @return tổng
+     */
     private static String tong(String cot, int dong, int cuoi, BigDecimal giaTri) {
         return cuoi < 9 ? so(cot + dong, giaTri, 3) : "<c r=\"" + cot + dong
                 + "\" s=\"3\"><f>SUM(" + cot + "9:" + cot + cuoi + ")</f><v>"
                 + giaTri.toPlainString() + "</v></c>";
     }
 
+    /**
+     * Ghi ô văn bản và mã hóa các ký tự đặc biệt của XML.
+     * @param o địa chỉ ô trong trang tính
+     * @param giaTri giá trị của trường
+     * @param kieu kiểu định dạng ô
+     * @return nội dung XML của ô văn bản
+     */
     private static String chu(String o, String giaTri, int kieu) {
         // inlineStr giữ cả chuỗi bắt đầu bằng =, +, - hoặc @ là dữ liệu, không thành công thức.
         return "<c r=\"" + o + "\" s=\"" + kieu + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">"
                 + xml(giaTri) + "</t></is></c>";
     }
 
+    /**
+     * Ghi ô số vào trang tính theo kiểu định dạng được chọn.
+     * @param o địa chỉ ô trong trang tính
+     * @param giaTri giá trị của trường
+     * @param kieu kiểu định dạng ô
+     * @return số
+     */
     private static String so(String o, BigDecimal giaTri, int kieu) {
         return "<c r=\"" + o + "\" s=\"" + kieu + "\"><v>" + giaTri.toPlainString() + "</v></c>";
     }
 
+    /**
+     * Chuyển thời điểm thành số ngày Excel để ô có thể định dạng theo ngày giờ.
+     * @param o địa chỉ ô trong trang tính
+     * @param ngay ngày được xét
+     * @return nội dung XML của ô ngày giờ
+     */
     private static String ngay(String o, LocalDateTime ngay) {
         if (ngay == null) return chu(o, "", 0);
         BigDecimal soNgay = BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.of(1899, 12, 30), ngay.toLocalDate()));
@@ -142,18 +197,33 @@ public final class BangKeCaExcel {
         return so(o, soNgay.add(gio), 4);
     }
 
+    /**
+     * Chuyển nội dung thành văn bản hợp lệ để ghi vào XML.
+     * @param giaTri giá trị của trường
+     * @return nội dung văn bản đã mã hóa cho XML
+     */
     private static String xml(String giaTri) {
         if (giaTri == null) return "";
         return giaTri.replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", "")
                 .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
+    /**
+     * Ghi một thành phần XML vào gói tệp Excel.
+     * @param zip luồng ghi gói tệp Excel
+     * @param ten tên hiển thị
+     * @param noiDung nội dung cần hiển thị hoặc lưu
+     */
     private static void ghi(ZipOutputStream zip, String ten, String noiDung) throws IOException {
         zip.putNextEntry(new ZipEntry(ten));
         zip.write((XML + noiDung).getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
     }
 
+    /**
+     * Khai báo định dạng ô tiền, ngày và tiêu đề trong bảng kê Excel.
+     * @return nội dung XML khai báo định dạng ô Excel
+     */
     private static String kieuO() {
         return """
             <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">

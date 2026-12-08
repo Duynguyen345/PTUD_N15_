@@ -9,22 +9,53 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.util.*;
 
+/** Phát hành hóa đơn, ghi các đợt thu và đối chiếu tiền khi bàn giao ca. */
 public final class SoThu_BUS {
+    /** Dùng lớp qua các thành viên tĩnh. */
     private SoThu_BUS() {}
+    /**
+     * Dòng tính phí của một dịch vụ trên hóa đơn.
+     * @param dichVu mã dịch vụ
+     * @param ten tên hiển thị
+     * @param rang mã răng hoặc vị trí điều trị
+     * @param soLuong số lượng
+     * @param gia giá
+     * @param maKeHoach mã kế hoạch
+     * @param dangDieuTri đang điều trị
+     */
     public record Dong(String dichVu, String ten, String rang, int soLuong, BigDecimal gia, String maKeHoach, boolean dangDieuTri) {
+        /**
+         * Tạo dòng tính phí cho dịch vụ chưa gắn với kế hoạch điều trị.
+         * @param dichVu mã dịch vụ
+         * @param ten tên hiển thị
+         * @param rang mã răng hoặc vị trí điều trị
+         * @param soLuong số lượng
+         * @param gia giá
+         */
         public Dong(String dichVu, String ten, String rang, int soLuong, BigDecimal gia) {
             this(dichVu, ten, rang, soLuong, gia, null, false);
         }
     }
 
+    /**
+     * Tách các chỉ định thành dòng tính phí theo dịch vụ và vị trí răng.
+     * @param ds danh sách chỉ định dịch vụ
+     * @return danh sách dòng
+     */
     public static List<Dong> tachDong(List<ChiDinhDichVu> ds) {
         List<Dong> result = new ArrayList<>();
         for (ChiDinhDichVu dv : ds) {
             if (!dv.getChiTietRang().isEmpty()) {
-                for (var r : dv.getChiTietRang().values())
-                    if (r.getTrangThai() == DieuTriRang.TrangThai.XONG || r.getTrangThai() == DieuTriRang.TrangThai.DANG)
+                // Implant ở danh mục cũ tính theo răng dù bán trọn liệu trình.
+                boolean dichVuGoi = "Gói".equalsIgnoreCase(dv.getDichVu().getDonViTinh())
+                        || "DV0018".equals(dv.getMaDichVu());
+                for (var r : dv.getChiTietRang().values()) {
+                    boolean dangLamGoi = r.getTrangThai() == DieuTriRang.TrangThai.DANG
+                            && (r.getBuoiLieuTrinh() > 0 || dichVuGoi);
+                    if (r.getTrangThai() == DieuTriRang.TrangThai.XONG || dangLamGoi)
                         result.add(new Dong(dv.getMaDichVu(), dv.getTenDichVu(), r.getRang(), 1, r.getGia(),
-                                r.getMaKeHoach(), r.getTrangThai() == DieuTriRang.TrangThai.DANG));
+                                r.getMaKeHoach(), dangLamGoi));
+                }
                 continue;
             }
             boolean theoRang = dv.getDichVu().getPhamViApDung() == DichVu.PhamViApDung.THEO_RANG;
@@ -39,7 +70,13 @@ public final class SoThu_BUS {
         return result;
     }
 
-    /** Lọc bỏ các dòng liệu trình (maKeHoach) đã được phát hành hóa đơn ở lượt khám trước để tránh thu trùng. */
+    /**
+     * Lọc bỏ các dòng liệu trình (maKeHoach) đã được phát hành hóa đơn ở lượt khám trước để tránh thu trùng.
+     * @param s phiên đăng nhập của nhân viên
+     * @param pk phiếu khám
+     * @param ds danh sách chỉ định dịch vụ
+     * @return danh sách dòng
+     */
     public static List<Dong> tachDongChuaLapHoaDon(SessionContext s, PhieuKham pk, List<ChiDinhDichVu> ds) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.BAC_SI);
         return Sql.transaction(c -> {
@@ -48,6 +85,13 @@ public final class SoThu_BUS {
         });
     }
 
+    /**
+     * Tách dòng chưa lập hóa đơn.
+     * @param c kết nối JDBC đang dùng
+     * @param currentHd mã hóa đơn đang xét
+     * @param ds danh sách chỉ định dịch vụ
+     * @return danh sách dòng
+     */
     private static List<Dong> tachDongChuaLapHoaDon(Connection c, String currentHd, List<ChiDinhDichVu> ds) throws SQLException {
         List<Dong> all = tachDong(ds);
         List<Dong> result = new ArrayList<>();
@@ -56,6 +100,7 @@ public final class SoThu_BUS {
                 String billedHd = Sql.one(c,
                         "SELECT TOP 1 maHoaDon FROM DongDieuTri WHERE maKeHoach=? AND (? IS NULL OR maHoaDon<>?)",
                         d.maKeHoach(), currentHd, currentHd);
+                // Bỏ dòng liệu trình đã xuất hóa đơn ở lượt trước để tránh thu hai lần.
                 if (billedHd != null) continue;
             }
             result.add(d);
@@ -63,8 +108,16 @@ public final class SoThu_BUS {
         return result;
     }
 
-    /** Dựng đối tượng entity.HoaDon và thêm từng ChiTietHoaDon để chính Entity tính tổng tiền dẫn xuất (getTongTien). */
+    /**
+     * Dựng đối tượng entity.HoaDon và thêm từng ChiTietHoaDon để chính Entity tính tổng tiền dẫn xuất (getTongTien).
+     * @param maHd mã hóa đơn
+     * @param pk phiếu khám
+     * @param dong dòng
+     * @param giaRang bảng giá theo vị trí răng
+     * @return hóa đơn
+     */
     private static HoaDon dungHoaDon(String maHd, PhieuKham pk, List<Dong> dong, Map<String, BigDecimal> giaRang) {
+        if (!giaRang.isEmpty()) throw new IllegalArgumentException("Chỉ dùng giá niêm yết của phòng khám.");
         HoaDon hoaDon = maHd == null ? new HoaDon() : new HoaDon(maHd);
         if (pk != null) {
             hoaDon.setPhieuKham(pk);
@@ -74,7 +127,7 @@ public final class SoThu_BUS {
             else if (pk.getMaNhanVien() != null) hoaDon.setMaNhanVien(pk.getMaNhanVien());
         }
         for (Dong d : dong) {
-            BigDecimal gia = d.rang().isEmpty() ? d.gia() : giaRang.getOrDefault(d.dichVu() + "/" + d.rang(), d.gia());
+            BigDecimal gia = d.gia();
             if (gia == null || gia.signum() < 0 || gia.scale() > 2)
                 throw new IllegalArgumentException("Đơn giá không hợp lệ.");
             ChiTietHoaDon ct = new ChiTietHoaDon(maHd, d.dichVu(), d.rang(), d.soLuong(), gia);
@@ -83,6 +136,14 @@ public final class SoThu_BUS {
         return hoaDon;
     }
 
+    /**
+     * Tính tổng tiền chuyển từ lượt khám sang quầy thanh toán.
+     * @param s phiên đăng nhập của nhân viên
+     * @param pk phiếu khám
+     * @param dong dòng
+     * @param giaRang bảng giá theo vị trí răng
+     * @return tổng phí dịch vụ cần thu
+     */
     public static BigDecimal tongChuyen(SessionContext s,PhieuKham pk,List<Dong> dong,Map<String,BigDecimal> giaRang) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.BAC_SI);
         BigDecimal tong = dungHoaDon(null, pk, dong, giaRang).getTongTien();
@@ -90,7 +151,14 @@ public final class SoThu_BUS {
         return giam==null?tong:tong.subtract(new BigDecimal(giam));
     }
 
-    /** Gọi sau khi đã lưu điều trị, trong cùng giao dịch với hoàn tất phiếu. */
+    /**
+     * Lập các dòng hóa đơn trong cùng giao dịch hoàn tất phiếu khám.
+     * @param c kết nối JDBC đang dùng
+     * @param pk phiếu khám
+     * @param dv danh sách chỉ định dịch vụ
+     * @param giaRang bảng giá theo vị trí răng
+     * @return số tiền trên hóa đơn phát hành
+     */
     static BigDecimal phatHanh(Connection c, PhieuKham pk, List<ChiDinhDichVu> dv, Map<String,BigDecimal> giaRang) throws SQLException {
         String hd = Sql.one(c,"SELECT maHoaDon FROM HoaDon WITH(UPDLOCK,HOLDLOCK) WHERE maPhieuKham=?",pk.getMaPhieuKham());
         var lines = tachDongChuaLapHoaDon(c, hd, dv);
@@ -126,21 +194,51 @@ public final class SoThu_BUS {
         return new BigDecimal(Sql.one(c,"SELECT tong FROM SoHoaDon WHERE maHoaDon=?",hd));
     }
 
+    /**
+     * Tra danh sách sổ thu tiền.
+     * @param s phiên đăng nhập của nhân viên
+     * @param tuKhoa chuỗi tìm theo tiêu chí đã chọn
+     * @param tt trạng thái
+     * @param tu ngày bắt đầu
+     * @param den ngày kết thúc
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid danhSach(SessionContext s, String tuKhoa, String tt, LocalDate tu, LocalDate den) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         if (den != null && tu != null && den.isBefore(tu)) throw new IllegalArgumentException("Ngày kết thúc trước ngày bắt đầu.");
         return hoaDon(tuKhoa,tt,tu,den,false);
     }
 
+    /**
+     * Tra các hóa đơn còn dư nợ theo từ khóa.
+     * @param s phiên đăng nhập của nhân viên
+     * @param tuKhoa chuỗi tìm theo tiêu chí đã chọn
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid conNo(SessionContext s,String tuKhoa) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return hoaDon(tuKhoa,"Tất cả",null,null,true);
     }
+    /**
+     * Tra hóa đơn chưa thu để hiển thị tại quầy.
+     * @param s phiên đăng nhập của nhân viên
+     * @param tuKhoa chuỗi tìm theo tiêu chí đã chọn
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid choThu(SessionContext s,String tuKhoa) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return hoaDon(tuKhoa,"Chờ thu cuối lượt",null,null,false);
     }
 
+    /**
+     * Tra hóa đơn theo khoảng ngày, trạng thái và công nợ.
+     * @param tuKhoa chuỗi tìm theo tiêu chí đã chọn
+     * @param tt trạng thái
+     * @param tu ngày bắt đầu
+     * @param den ngày kết thúc
+     * @param congNo công nợ
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     private static Sql.Grid hoaDon(String tuKhoa,String tt,LocalDate tu,LocalDate den,boolean congNo) {
         String k="%"+tuKhoa.trim().replace("!","!!").replace("%","!%").replace("_","!_").replace("[","![")+"%";
         String sql="""
@@ -156,8 +254,20 @@ public final class SoThu_BUS {
         if("Chờ thu cuối lượt".equals(tt))return Sql.read(sql+" AND p.trangThai='HOAN_TAT' AND h.conNo>0 AND h.daThu=0 ORDER BY h.ngayLap,h.maHoaDon",k,k,k,k);
         return Sql.read(sql+" AND (p.trangThai='HOAN_TAT' OR h.maPhieuKham IS NULL) AND (? IS NULL OR h.ngayLap>=?) AND (? IS NULL OR h.ngayLap<DATEADD(day,1,CAST(? AS date))) AND (?=N'Tất cả' OR h.trangThai=?) ORDER BY h.ngayLap DESC,h.maHoaDon DESC",k,k,k,k,tu,tu,den,den,tt,tt);
     }
+    /**
+     * Gom thông tin hóa đơn, các dịch vụ và các lần thu tiền.
+     * @param hoaDon hóa đơn
+     * @param dichVu dịch vụ
+     * @param dotThu các lần thu tiền của ca
+     */
     public record PhieuThu(List<String> hoaDon,Sql.Grid dichVu,Sql.Grid dotThu) {}
 
+    /**
+     * Ghép thông tin hóa đơn, dịch vụ và các lần thu để lập chứng từ.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @return phiếu thu
+     */
     public static PhieuThu phieuThu(SessionContext s,String hd) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.transaction(c->{
@@ -184,35 +294,73 @@ public final class SoThu_BUS {
         });
     }
 
+    /** Truy vấn các dòng điều trị trên hóa đơn. */
     private static final String DONG_DIEU_TRI="SELECT tenDichVu [Dịch vụ],soRang [Răng],soLuong [SL],donGia [Đơn giá],soLuong*donGia [Thành tiền] FROM DongDieuTri WHERE maHoaDon=? ORDER BY id";
+    /** Truy vấn các lần thanh toán của hóa đơn. */
     private static final String DOT_THU="""
             SELECT thoiDiem [Thời điểm],soTien [Số tiền],
                 CASE hinhThuc WHEN 'TIEN_MAT' THEN N'Tiền mặt' WHEN 'THE' THEN N'Thẻ' ELSE N'Chuyển khoản' END [Hình thức],
                 maNhanVien [Người thu],maCa [Ca] FROM DotThanhToan WHERE maHoaDon=? ORDER BY id
             """;
+    /**
+     * Lấy các dòng điều trị và số tiền tương ứng trên hóa đơn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid dong(SessionContext s,String hd) {
         kiemTraXem(s,hd);
         return Sql.read(DONG_DIEU_TRI,hd);
     }
+    /**
+     * Kiểm tra quyền xem hóa đơn đang tra cứu.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     */
     private static void kiemTraXem(SessionContext s,String hd) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY,ChucVu.BAC_SI);
         if(s.getChucVu()==ChucVu.BAC_SI && Sql.read("SELECT 1 FROM HoaDon h JOIN PhieuKham p ON p.maBenhNhan=h.maBenhNhan WHERE h.maHoaDon=? AND p.maNhanVien=?",hd,s.getMaNhanVien()).rows().isEmpty())
             throw new SecurityException("Phiếu khám thuộc nha sĩ khác.");
     }
+    /**
+     * Tra các lần thu tiền của hóa đơn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid dot(SessionContext s,String hd) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.read(DOT_THU,hd);
     }
+    /**
+     * Tra mã hóa đơn liên kết với phiếu khám.
+     * @param s phiên đăng nhập của nhân viên
+     * @param pk mã phiếu khám
+     * @return mã hóa đơn gắn với phiếu khám
+     */
     public static String hoaDonCuaPhieu(SessionContext s,String pk) {
         KhamBenh_BUS.kiemTraLichSu(s,pk);
         return Sql.transaction(c -> Sql.one(c,"SELECT maHoaDon FROM HoaDon WHERE maPhieuKham=?",pk));
     }
+    /** Truy vấn khóa ca của thu ngân trong lúc ghi nhận giao dịch. */
     private static final String KHOA_CA="SELECT maCa FROM CaThuNgan WITH(UPDLOCK,HOLDLOCK) WHERE trangThai='DANG_MO' AND maNhanVien=?";
+    /**
+     * Xác định ca đang mở của thu ngân trên kết nối hiện tại.
+     * @param c kết nối JDBC đang dùng
+     * @param s phiên đăng nhập của nhân viên
+     * @return mã ca đang mở của thu ngân
+     */
     private static String caMo(Connection c,SessionContext s) throws SQLException {
         String ca=Sql.one(c,KHOA_CA,s.getMaNhanVien());
         if(ca==null) throw new IllegalStateException("Hãy nhận ca của bạn trước.");
         return ca;
     }
+    /**
+     * Kiểm tra ca hiện tại.
+     * @param c kết nối JDBC đang dùng
+     * @param s phiên đăng nhập của nhân viên
+     * @param ca ca làm việc
+     */
     private static void kiemTraCaHienTai(Connection c,SessionContext s,String ca) throws SQLException {
         String shift=TiepNhan_BUS.caLuc(java.time.LocalTime.now());
         if(Sql.one(c,"SELECT l.maNhanVien FROM LichLam l WITH(HOLDLOCK) JOIN NhanVien n ON n.maNhanVien=l.maNhanVien JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien WHERE l.maNhanVien=? AND l.ngay=? AND l.ca=? AND n.chucVu='LE_TAN' AND n.conLamViec=1 AND t.trangThai='HOAT_DONG'",s.getMaNhanVien(),LocalDate.now(),shift)==null)
@@ -224,18 +372,40 @@ public final class SoThu_BUS {
                 throw new IllegalStateException("Ca thu ngân đã qua ngày hoặc qua ca làm việc. Chốt ca cũ rồi nhận ca hiện tại.");
         }
     }
+    /**
+     * Tra lịch phân công để xác định ca thu ngân có thể nhận.
+     * @param s phiên đăng nhập của nhân viên
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid lichNhanCa(SessionContext s) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN);
         return Sql.read("SELECT ca,ngay FROM LichLam WHERE maNhanVien=? AND ngay=? AND ca=?",s.getMaNhanVien(),LocalDate.now(),TiepNhan_BUS.caLuc(java.time.LocalTime.now()));
     }
+    /**
+     * Tra thông tin ca đang mở tại quầy thu ngân.
+     * @param s phiên đăng nhập của nhân viên
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid quayDangMo(SessionContext s) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.read("SELECT c.maCa,c.maNhanVien,n.hoTen,c.thoiGianMo FROM CaThuNgan c JOIN NhanVien n ON n.maNhanVien=c.maNhanVien WHERE c.trangThai='DANG_MO'");
     }
+    /**
+     * Khóa bản ghi hóa đơn trong giao dịch thu tiền.
+     * @param c kết nối JDBC đang dùng
+     * @param hd mã hóa đơn
+     */
     private static void khoaHoaDon(Connection c,String hd) throws SQLException {
         if(Sql.one(c,"SELECT maHoaDon FROM HoaDon WITH(UPDLOCK,HOLDLOCK) WHERE maHoaDon=? AND EXISTS(SELECT 1 FROM PhieuKham p WHERE p.maPhieuKham=HoaDon.maPhieuKham AND p.trangThai='HOAN_TAT')",hd)==null)
             throw new IllegalArgumentException("Chọn hóa đơn của lượt khám đã hoàn tất.");
     }
+    /**
+     * Ghi lần thanh toán và cập nhật số dư hóa đơn trong ca đang mở.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @param soTien số tiền của giao dịch
+     * @param hinhThuc hình thức thanh toán
+     */
     public static void thu(SessionContext s,String hd,BigDecimal soTien,String hinhThuc) {
         thu(s,hd,soTien,hinhThuc,null);
     }
@@ -244,13 +414,22 @@ public final class SoThu_BUS {
      * Quy tắc chuẩn:
      * 1) Thủ thuật đã Hoàn thành (XONG) -> BẮT BUỘC thanh toán đủ 100% (không ghi nợ).
      * 2) Chỉ cho phép đặt cọc / trả theo đợt khi hóa đơn thuộc liệu trình ĐANG điều trị nhiều buổi (trangThai = 'DANG',
-     *    ví dụ Niềng răng trọn gói, Implant 2 giai đoạn...) hoặc đã có đợt cọc/thu trước (đang theo dõi ở tab Còn nợ).
+     * ví dụ Niềng răng trọn gói, Implant 2 giai đoạn...) hoặc đã có đợt cọc/thu trước (đang theo dõi ở tab Còn nợ).
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @return true nếu hóa đơn được phép thanh toán qua nhiều lần
      */
     public static boolean choPhepTraTheoDot(SessionContext s, String hd) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.LE_TAN, ChucVu.QUAN_LY);
         return Sql.transaction(c -> choPhepTraTheoDot(c, hd));
     }
 
+    /**
+     * Kiểm tra hóa đơn có liệu trình được phép thu nhiều đợt.
+     * @param c kết nối JDBC đang dùng
+     * @param hd mã hóa đơn
+     * @return true nếu hóa đơn được phép thanh toán qua nhiều lần
+     */
     private static boolean choPhepTraTheoDot(Connection c, String hd) throws SQLException {
         return Sql.one(c, """
             SELECT TOP 1 1
@@ -262,15 +441,18 @@ public final class SoThu_BUS {
                     JOIN ChiTietDieuTriRang r ON r.maKeHoach = d.maKeHoach AND r.maPhieuKham = s.maPhieuKham
                     WHERE d.maHoaDon = s.maHoaDon AND r.trangThai = 'DANG'
                 )
-                OR EXISTS (
-                    SELECT 1 FROM DongDieuTri d
-                    JOIN DichVu dv ON dv.maDichVu = d.maDichVu
-                    WHERE d.maHoaDon = s.maHoaDon AND dv.nhomDichVu IN (N'Test', N'Thử')
-                )
             )
             """, hd) != null;
     }
 
+    /**
+     * Ghi lần thanh toán và cập nhật số dư hóa đơn trong ca đang mở.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @param soTien số tiền của giao dịch
+     * @param hinhThuc hình thức thanh toán
+     * @param duNoDaXem số dư lúc mở hóa đơn để đối chiếu khi thu
+     */
     public static void thu(SessionContext s,String hd,BigDecimal soTien,String hinhThuc,BigDecimal duNoDaXem) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN);
         if(soTien.signum()<=0 || soTien.scale()>2 || !Set.of("TIEN_MAT","CHUYEN_KHOAN").contains(hinhThuc))
@@ -280,6 +462,7 @@ public final class SoThu_BUS {
             kiemTraCaHienTai(c,s,ca);
             khoaHoaDon(c,hd);
             BigDecimal no=new BigDecimal(Sql.one(c,"SELECT conNo FROM SoHoaDon WHERE maHoaDon=?",hd));
+            // Đối chiếu dư nợ với lúc mở biểu mẫu để phát hiện lần thu từ quầy khác.
             if(duNoDaXem!=null && no.compareTo(duNoDaXem)!=0)
                 throw new IllegalStateException("Số dư vừa thay đổi. Làm mới hóa đơn và kiểm tra lại.");
             if(soTien.compareTo(no)>0) throw new IllegalArgumentException("Số thu vượt dư nợ "+no.toPlainString());
@@ -291,6 +474,12 @@ public final class SoThu_BUS {
             return null;
         });
     }
+    /**
+     * Mở lại hóa đơn và lưu lý do điều chỉnh.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @param lyDo lý do
+     */
     public static void moLai(SessionContext s,String hd,String lyDo) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.QUAN_LY);
         if(lyDo.isBlank()) throw new IllegalArgumentException("Ghi lý do mở lại phiếu.");
@@ -313,6 +502,12 @@ public final class SoThu_BUS {
             return null;
         });
     }
+    /**
+     * Ghi khoản giảm trên hóa đơn được chọn.
+     * @param s phiên đăng nhập của nhân viên
+     * @param hd mã hóa đơn
+     * @param tien số tiền giảm trên hóa đơn
+     */
     public static void giamGia(SessionContext s,String hd,BigDecimal tien) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.QUAN_LY);
         Sql.transaction(c -> {
@@ -326,9 +521,19 @@ public final class SoThu_BUS {
             return null;
         });
     }
+    /**
+     * Ghi nhận nhân viên bắt đầu ca thu ngân.
+     * @param s phiên đăng nhập của nhân viên
+     */
     public static void nhanCa(SessionContext s) {
         nhanCa(s,LocalDate.now(),TiepNhan_BUS.caLuc(java.time.LocalTime.now()));
     }
+    /**
+     * Ghi nhận nhân viên bắt đầu ca thu ngân.
+     * @param s phiên đăng nhập của nhân viên
+     * @param ngay ngày cần xử lý
+     * @param ca ca làm việc
+     */
     public static void nhanCa(SessionContext s,LocalDate ngay,String ca) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN);
         Sql.transaction(c -> {
@@ -341,18 +546,42 @@ public final class SoThu_BUS {
             return null;
         });
     }
+    /**
+     * Đối chiếu số tiền và ghi nhận bàn giao ca thu ngân.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nguoiNhan mã người nhận bàn giao
+     */
     public static void chot(SessionContext s,String nguoiNhan) {
         chot(s,nguoiNhan,null,null);
     }
+    /**
+     * Tra danh sách nhân viên có thể nhận bàn giao.
+     * @param s phiên đăng nhập của nhân viên
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid nguoiNhanCa(SessionContext s) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN);
         return Sql.read("SELECT n.maNhanVien,n.hoTen FROM NhanVien n JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien WHERE n.conLamViec=1 AND t.trangThai='HOAT_DONG' AND n.chucVu IN ('LE_TAN','QUAN_LY') AND n.maNhanVien<>? ORDER BY n.hoTen",s.getMaNhanVien());
     }
+    /**
+     * Đối chiếu số liệu và bàn giao ca của nhân viên.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nguoiNhan mã người nhận bàn giao
+     * @param ca ca làm việc
+     * @param daXem giá trị đã đọc trước khi cập nhật
+     */
     public static void chotChoNhanVien(SessionContext s,String nguoiNhan,String ca,BigDecimal daXem) {
         var nv=nguoiNhanCa(s).rows().stream().filter(r->r.get(0).equals(nguoiNhan)).findFirst()
                 .orElseThrow(()->new IllegalArgumentException("Chọn nhân viên nhận bàn giao đang làm việc."));
         chot(s,nv.get(0),ca,daXem);
     }
+    /**
+     * Đối chiếu số tiền và ghi nhận bàn giao ca thu ngân.
+     * @param s phiên đăng nhập của nhân viên
+     * @param nguoiNhan mã người nhận bàn giao
+     * @param maCa mã ca
+     * @param daDoiChieu số tiền đã kiểm đếm khi bàn giao
+     */
     public static void chot(SessionContext s,String nguoiNhan,String maCa,BigDecimal daDoiChieu) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN);
         if(nguoiNhan==null||nguoiNhan.isBlank()) throw new IllegalArgumentException("Chọn người nhận bàn giao.");
@@ -360,6 +589,7 @@ public final class SoThu_BUS {
             String ca=caMo(c,s);
             String receiver=Sql.one(c,"SELECT CONCAT(n.maNhanVien,N' · ',n.hoTen) FROM NhanVien n WITH(HOLDLOCK) JOIN TaiKhoan t ON t.maNhanVien=n.maNhanVien WHERE n.maNhanVien=? AND n.maNhanVien<>? AND n.conLamViec=1 AND t.trangThai='HOAT_DONG' AND n.chucVu IN ('LE_TAN','QUAN_LY')",nguoiNhan,s.getMaNhanVien());
             if(receiver==null)throw new IllegalArgumentException("Chọn lễ tân hoặc quản lý đang làm việc, khác người chốt ca.");
+            // Đọc lại tổng tiền trong giao dịch chốt ca để phát hiện khoản thu sau lúc kiểm đếm.
             if(maCa!=null && (!maCa.equals(ca) || daDoiChieu==null || daDoiChieu.compareTo(new BigDecimal(Sql.one(c,"SELECT COALESCE(SUM(soTien),0) FROM DotThanhToan WHERE maCa=?",ca)))!=0))
                 throw new IllegalStateException("Bảng kê vừa thay đổi. Làm mới để đối chiếu trước khi chốt.");
             Sql.update(c,"""
@@ -374,7 +604,12 @@ public final class SoThu_BUS {
             return null;
         });
     }
-    /** Quản lý chốt ca thay khi lễ tân ca trước quên chốt khiến quầy thu ngân bị khóa. */
+    /**
+     * Quản lý chốt ca thay khi lễ tân ca trước quên chốt khiến quầy thu ngân bị khóa.
+     * @param s phiên đăng nhập của nhân viên
+     * @param maCa mã ca
+     * @param lyDo lý do
+     */
     public static void chotCaThay(SessionContext s, String maCa, String lyDo) {
         QuyenUtil.kiemTraQuyen(s, ChucVu.QUAN_LY);
         if (maCa == null || maCa.isBlank()) throw new IllegalArgumentException("Chọn ca đang mở cần chốt thay.");
@@ -412,6 +647,11 @@ public final class SoThu_BUS {
         });
     }
 
+    /**
+     * Tra lịch sử các ca thu ngân.
+     * @param s phiên đăng nhập của nhân viên
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid ca(SessionContext s) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.read("""
@@ -427,6 +667,12 @@ public final class SoThu_BUS {
             """,s.getChucVu()==ChucVu.QUAN_LY?1:0,s.getMaNhanVien());
     }
 
+    /**
+     * Tra các lần thu thuộc ca để lập bảng kê bàn giao.
+     * @param s phiên đăng nhập của nhân viên
+     * @param ca ca làm việc
+     * @return bảng kết quả gồm tên cột và các dòng dữ liệu
+     */
     public static Sql.Grid bangKe(SessionContext s,String ca) {
         QuyenUtil.kiemTraQuyen(s,ChucVu.LE_TAN,ChucVu.QUAN_LY);
         return Sql.read("""
