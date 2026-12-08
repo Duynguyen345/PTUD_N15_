@@ -6,25 +6,42 @@ import entity.ChucVu;
 import entity.PhieuKham;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.print.PrinterJob;
 import main.App;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
+/** Cho thu ngân thu tiền, theo dõi công nợ và xem lại hóa đơn. */
 public final class SoThuView extends BangNghiepVu {
+    /** Công nợ. */
     private final boolean congNo;
+    /** Lịch sử. */
     private final boolean lichSu;
+    /** Ô nhập tìm. */
     private final TextField tim=field("Tên, SĐT, mã BN hoặc mã hóa đơn");
+    /** Thống kê. */
     private final Label[] thongKe={new Label(),new Label(),new Label(),new Label()};
+    /** Vùng hiển thị kết quả lần thu gần nhất. */
     private final HBox lastReceiptBar = new HBox(10);
+    /** Nhãn thông tin của lần thu gần nhất. */
     private final Label lastReceiptLabel = new Label();
+    /** Mã hóa đơn của lần thu gần nhất. */
     private String lastReceiptHd;
+    /** Số tiền khách đưa ở lần thu gần nhất và tiền thừa trả khách ở lần thu gần nhất. */
     private BigDecimal lastReceiptCash, lastReceiptChange;
 
+    /**
+     * Khởi tạo sổ thu tiền và gắn các điều khiển.
+     * @param congNo công nợ
+     */
     SoThuView(boolean congNo) {
         this(congNo,false);
     }
+    /**
+     * Khởi tạo sổ thu tiền và gắn các điều khiển.
+     * @param congNo công nợ
+     * @param lichSu lịch sử
+     */
     SoThuView(boolean congNo,boolean lichSu) {
         super(lichSu?"Hóa đơn đã thanh toán":congNo?"Thanh toán chi phí còn nợ":"Hóa đơn cuối lượt");
         this.congNo=congNo;
@@ -85,11 +102,21 @@ public final class SoThuView extends BangNghiepVu {
         getChildren().add(footer);load();
     }
 
-    /** Mệnh giá tiền VNĐ dùng Math.ceil để gợi ý các mốc tiền mặt khách hay đưa cho lễ tân bấm 1 chạm. */
+    /** Mệnh giá dùng để gợi ý số tiền mặt khách có thể đưa. */
     private enum MenhGiaVND {
         M50K(50_000), M100K(100_000), M200K(200_000), M500K(500_000);
+        /** Giá trị của mục đang biểu diễn. */
         final long giaTri;
+        /**
+         * Gán giá trị mệnh giá theo đồng Việt Nam.
+         * @param giaTri giá trị của trường
+         */
         MenhGiaVND(long giaTri) { this.giaTri = giaTri; }
+        /**
+         * Gợi ý các số tiền mặt có thể đưa theo mệnh giá và khoản cần thu.
+         * @param canThu cần thu
+         * @return danh sách số tiền
+         */
         static List<BigDecimal> goiY(BigDecimal canThu) {
             var set = new LinkedHashSet<BigDecimal>();
             if (canThu == null || canThu.signum() <= 0) return List.of();
@@ -108,6 +135,7 @@ public final class SoThuView extends BangNghiepVu {
         }
     }
 
+    /** Mở biểu mẫu ghi nhận số tiền khách thanh toán cho hóa đơn đang chọn. */
     private void thu() {
         var row=selected();
         BigDecimal no=new BigDecimal(row.get(6));
@@ -276,8 +304,14 @@ public final class SoThuView extends BangNghiepVu {
         load();
     }
 
+    /**
+     * Định dạng số tiền để hiển thị tại quầy.
+     * @param so giá trị số
+     * @return số tiền đã định dạng
+     */
     private static String tien(String so){return util.FormatUtil.tien(new BigDecimal(so));}
 
+    /** Nạp hóa đơn theo từ khóa và nhóm thanh toán của bảng hiện tại. */
     void load() {
         Sql.Grid data;
         if (lichSu && tim.getText().isBlank()) {
@@ -314,67 +348,12 @@ public final class SoThuView extends BangNghiepVu {
         double[] widths={145,95,100,175,110,120,115,120,135};
         for(int i=0;i<widths.length;i++)table.getColumns().get(i).setPrefWidth(widths[i]);
     }
+    /**
+     * Xem hóa đơn.
+     * @param row dòng đang xét
+     */
     private void xemHoaDon(List<String> row) {
         var phieu=SoThu_BUS.phieuThu(App.session,row.getFirst());
         HoaDonBillView.hienThi(getScene()==null?null:getScene().getWindow(),phieu);
-    }
-    static Optional<Map<String,BigDecimal>> giaRang(List<bus.SoThu_BUS.Dong> dong) {
-        Map<String,TextField> fields=new LinkedHashMap<>();
-        List<Object> input=new ArrayList<>();
-        for(var d:dong) if(!d.rang().isEmpty()) {
-            TextField amount=new TextField(d.gia().toPlainString());fields.put(d.dichVu()+"/"+d.rang(),amount);
-            input.add(d.ten()+" · răng "+d.rang());input.add(amount);
-        }
-        if(fields.isEmpty()) return Optional.of(Map.of());
-        Map<String,BigDecimal> values=new HashMap<>();
-        boolean[] ok={false};
-        form("Đơn giá điều trị từng răng",()->{
-            for(var entry:fields.entrySet()) {
-                BigDecimal v=new BigDecimal(entry.getValue().getText().trim());
-                if(v.signum()<0 || v.scale()>2) throw new IllegalArgumentException("Đơn giá không hợp lệ.");
-                values.put(entry.getKey(),v);
-            }
-            ok[0]=true;
-        },input.toArray());
-        return ok[0]?Optional.of(values):Optional.empty();
-    }
-    static void phieuDieuTri(PhieuKham pk) {
-        String hd=SoThu_BUS.hoaDonCuaPhieu(App.session,pk.getMaPhieuKham());
-        if(hd==null) throw new IllegalStateException("Chưa phát hành hóa đơn.");
-        var data=SoThu_BUS.dong(App.session,hd);
-        List<String> lines=new ArrayList<>(List.of("PHIẾU KHÁM VÀ ĐIỀU TRỊ",pk.getMaPhieuKham()+"   "+hd,
-                pk.getMaBenhNhan()+"   "+pk.getTenBenhNhan(),"Nha sĩ: "+pk.getTenBacSi()+"   Ngày khám: "+pk.getNgayKham(),
-                "Chẩn đoán: "+Objects.toString(pk.getChanDoan(),""),""));
-        BigDecimal sum=BigDecimal.ZERO;
-        for(var row:data.rows()) {lines.add(row.get(0)+(row.get(1).isBlank()?"":" · răng "+row.get(1))
-                +"    "+row.get(2)+" × "+row.get(3)+" = "+row.get(4));sum=sum.add(new BigDecimal(row.get(4)));}
-        lines.add("Tổng điều trị: "+util.FormatUtil.tien(sum));
-        if(pk.getNgayHenTiep()!=null) lines.add("Ngày tái khám: "+pk.getNgayHenTiep());
-        inPhieu("Phiếu điều trị",lines);
-    }
-    private static void inPhieu(String title,List<String> lines) {
-        Dialog<Void> dlg=new Dialog<>();dlg.setTitle(title);
-        TextArea preview=new TextArea(String.join("\n",lines));preview.setEditable(false);preview.setWrapText(true);
-        Button print=button("In phiếu",()->{
-            PrinterJob job=PrinterJob.createPrinterJob();
-            if(job==null) throw new IllegalStateException("Chưa có máy in.");
-            if(!job.showPrintDialog(dlg.getDialogPane().getScene().getWindow())) return;
-            var layout=job.getJobSettings().getPageLayout();
-            VBox page=new VBox(5);page.setPrefWidth(layout.getPrintableWidth());
-            double height=0;
-            for(String line:lines) {
-                Label label=new Label(line); label.setWrapText(true);label.setPrefWidth(layout.getPrintableWidth());
-                new javafx.scene.Scene(new VBox(label));label.applyCss();
-                double h=label.prefHeight(layout.getPrintableWidth())+5;
-                ((VBox)label.getParent()).getChildren().clear();
-                if(height+h>layout.getPrintableHeight() && !page.getChildren().isEmpty()){
-                    if(!job.printPage(layout,page)){job.cancelJob();return;}
-                    page=new VBox(5);page.setPrefWidth(layout.getPrintableWidth());height=0;
-                }
-                page.getChildren().add(label);height+=h;
-            }
-            if(job.printPage(layout,page)) job.endJob();else job.cancelJob();
-        });
-        dlg.getDialogPane().setContent(new VBox(10,preview,print));dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);dlg.showAndWait();
     }
 }

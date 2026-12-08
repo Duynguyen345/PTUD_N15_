@@ -6,28 +6,18 @@
 
 ## Phân công nhiệm vụ 4 thành viên
 
-| Thành viên | Nhóm chức năng | Công việc phụ trách |
+| Thành viên | Vai trò phụ trách | Phạm vi công việc chính (3 mảng chức năng / người) |
 |---|---|---|
-| **Hoàng Đình Huy** | Hồ sơ bệnh nhân và tiếp nhận | Tra cứu, thêm, sửa hồ sơ, ghi nhận dị ứng, chọn bác sĩ trực và cấp số thứ tự theo phòng. |
-| | Quản lý lịch hẹn | Đặt lịch, cập nhật trạng thái và tiếp nhận bệnh nhân theo hẹn. |
-| | Thu ngân và chốt ca | Nhận ca, thu tiền mặt hoặc ghi nhận chuyển khoản, theo dõi công nợ, in hóa đơn và xuất bảng kê Excel cuối ca. |
-| **Huỳnh Quốc Thắng** | Đăng nhập và phân quyền | Xác thực tài khoản, quản lý phiên đăng nhập, hiển thị menu và kiểm tra quyền theo vai trò. |
-| | Hàng chờ và khám bệnh | Mời bệnh nhân vào khám, xem tiền sử dị ứng, ghi nhận triệu chứng, kết quả khám và chẩn đoán. |
-| | Chỉ định dịch vụ và kê đơn thuốc | Chọn dịch vụ, lập và in đơn thuốc, hoàn tất phiếu khám và chuyển về quầy lễ tân. |
-| **Phan Chí Thanh** | Sơ đồ răng FDI và điều trị từng răng | Chọn vị trí răng, ghi nhận tình trạng, gắn thủ thuật và cập nhật tiến trình từng răng. |
-| | Kế hoạch điều trị và liệu trình nhiều buổi | Lập, sửa kế hoạch, dự toán chi phí và theo dõi các buổi điều trị. |
-| | Lịch sử khám và phiếu y tế | Tra cứu lượt khám đã hoàn tất, xem kết quả, phiếu y tế và lịch làm việc của bác sĩ. |
-| **Nguyễn Tuấn Duy** | Quản lý nhân viên và tài khoản | Quản lý hồ sơ nhân viên, gán chức vụ, cấp tài khoản, đặt lại mật khẩu, khóa và mở khóa tài khoản. |
-| | Danh mục dịch vụ và hàng hóa | Cập nhật dịch vụ, đơn giá, số lượng tồn, mức tồn tối thiểu và lọc hàng cần bổ sung. |
-| | Phân ca, giám sát thu ngân và báo cáo | Xếp lịch làm việc, theo dõi hóa đơn và kết quả chốt ca, xem thống kê thu chi, lượt khám, tần suất dịch vụ và xuất báo cáo CSV. |
-
-Thắng phụ trách trình bày kiến trúc ba lớp GUI–BUS–DAO và kết nối SQL Server.
+| **Hoàng Đình Huy** | **Lễ tân & Thu ngân** | 1) **Hồ sơ bệnh nhân & Tiếp nhận**: tra cứu không load-all, thêm/sửa hồ sơ, chọn địa chỉ, tiếp nhận khám theo ca trực bác sĩ (`HoSoBenhNhanView`, `TiepNhan_BUS`, `BenhNhan_BUS`). 2) **Quản lý Lịch hẹn**: đặt lịch, theo dõi 3 trạng thái, kiểm tra lịch trống & gợi ý bác sĩ (`LichPhongKhamView`, `DieuHanh_BUS`). 3) **Thu ngân & Ca làm việc**: thanh toán tiền mặt / mã QR / công nợ liệu trình, in hóa đơn, nhận ca & chốt ca xuất Excel (`ThanhToanView`, `SoThuView`, `HoaDonBillView`, `ChotCaView`, `SoThu_BUS`). |
+| **Phan Chí Thanh** | **Bác sĩ 1** | 1) **Tổng quan hệ thống & Đăng nhập/Phân quyền**: kiến trúc 3 lớp, kết nối DB (`ConnectDB`, `Sql`), đăng nhập, phân quyền theo vai trò và khung menu chính (`App`, `GD_DangNhap`, `GD_Chinh`, `QuyenUtil`). 2) **Khám bệnh & Hàng chờ phòng khám**: gọi bệnh nhân chờ khám theo ca trực, ghi nhận triệu chứng, lâm sàng và chẩn đoán (`GD_KhamBenh`, `HangCho_BUS`, `PhieuKham_BUS`). 3) **Chỉ định dịch vụ & Kê đơn thuốc**: chọn dịch vụ thực hiện, kê đơn thuốc, xem/in đơn và hoàn tất chuyển lễ tân (`KhamBenh_BUS`, `KeDonThuocDialog`, `ChiDinhDichVu_DAO`, `ChiTietCapThuoc_DAO`). |
+| **Huỳnh Quốc Thắng** | **Bác sĩ 2** | 1) **Sơ đồ răng FDI & Điều trị từng răng**: chọn răng trực quan trên sơ đồ 32 răng, gắn tình trạng, đơn giá riêng và tiến trình theo ngày (`SoDoRang`, `DieuTriView`, `DieuTriRang_DAO`). 2) **Kế hoạch điều trị & Liệu trình nhiều buổi**: tạo/sửa kế hoạch điều trị, phân bổ hạng mục theo buổi và dự toán chi phí (`GD_KeHoachDieuTri`, `KeHoachDieuTri_BUS`, `LieuTrinh_BUS`). 3) **Lịch sử khám & Phiếu y tế**: tra cứu lại lượt khám đã hoàn tất, xem chi tiết phiếu y tế/tệp đính kèm và lịch làm việc bác sĩ (`GD_LichSuKham`, `PhieuYTeView`, `KetQuaKham_BUS`). |
+| **Nguyễn Tuấn Duy** | **Quản lý** | 1) **Quản lý Nhân viên & Tài khoản**: thêm/sửa nhân sự, phân trang, cấp/khóa/đặt lại mật khẩu tài khoản (`NhanVienView`, `NhanVien_BUS`, `TaiKhoan_BUS`). 2) **Quản lý Danh mục Dịch vụ & Hàng hóa**: thêm/sửa/đổi trạng thái dịch vụ, quản lý tồn kho và cảnh báo mức tối thiểu (`GD_QLDichVu`, `GD_QLHangHoa`, `DichVu_BUS`, `HangHoa_BUS`). 3) **Phân ca, Giám sát thu ngân & Thống kê báo cáo**: phân ca làm việc theo tuần, thay ca đột xuất, giám sát ca/hóa đơn, thu chi thống kê & báo cáo lượt khám xuất CSV (`LichPhongKhamView`, `ThuChiView`, `GD_BaoCao`, `BaoCao_BUS`). |
 
 ---
 
 ## Các tính năng chính
 
-- **Phân quyền theo vai trò (`QUAN_LY`, `LE_TAN`, `BAC_SI`)**: kiểm tra quyền tại cả giao diện lẫn tầng BUS (`QuyenUtil.kiemTraQuyen`), mật khẩu lưu dạng băm trong bảng `TaiKhoan`. Sau khi đăng nhập, mỗi vai trò mở thẳng màn hình làm việc chính (`Quản lý` -> Thu chi & thống kê, `Lễ tân` -> Hồ sơ bệnh nhân, `Bác sĩ` -> Khám và điều trị).
+- **Phân quyền theo vai trò (`QUAN_LY`, `LE_TAN`, `BAC_SI`)**: kiểm tra quyền tại cả giao diện lẫn tầng BUS (`QuyenUtil.kiemTraQuyen`), mật khẩu lưu dạng băm trong bảng `TaiKhoan`. Sau khi đăng nhập hiển thị ảnh bìa phòng khám cùng thanh menu xổ nhóm theo đúng vai trò.
 - **Không load-all dữ liệu**: các màn hình tra cứu (`Hồ sơ bệnh nhân`, tab `Đã thanh toán`, `Lịch sử khám`, `Quản lý dịch vụ`, `Quản lý hàng hóa`) mặc định trống và chỉ truy vấn SQL khi nhập từ khóa hoặc chọn bộ lọc; màn `Quản lý nhân viên` có phân trang 20/50/100 dòng.
 - **Lịch trực linh hoạt theo bác sĩ và phòng**: Quản lý phân ca làm việc theo ngày/ca/phòng, hỗ trợ **Thay ca đột xuất** trong 1 transaction (tự chuyển phiếu chờ/đang khám giữ nguyên STT, cập nhật lịch hẹn và ghi `NhatKyNghiepVu`).
 - **Kiểm tra lịch trống thông minh**: chặn đặt lịch giờ quá khứ, trước 07:00, trùng bác sĩ hoặc trùng khung giờ của cùng bệnh nhân; tự gợi ý bác sĩ khác đang rảnh hoặc khung giờ gần nhất kèm thời gian chờ.

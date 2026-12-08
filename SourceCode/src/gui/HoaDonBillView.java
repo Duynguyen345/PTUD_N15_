@@ -26,12 +26,25 @@ import java.util.List;
  */
 public final class HoaDonBillView {
 
+    /** Dùng lớp qua các thành viên tĩnh. */
     private HoaDonBillView() {}
 
+    /**
+     * Hiển thị hóa đơn bill.
+     * @param owner cửa sổ chủ của hộp thoại
+     * @param phieu phiếu khám đang xử lý
+     */
     public static void hienThi(Window owner, SoThu_BUS.PhieuThu phieu) {
         hienThi(owner, phieu, null, null);
     }
 
+    /**
+     * Hiển thị hóa đơn bill.
+     * @param owner cửa sổ chủ của hộp thoại
+     * @param phieu phiếu khám đang xử lý
+     * @param tienKhachDua số tiền khách đã đưa
+     * @param tienThua tiền thừa
+     */
     public static void hienThi(Window owner, SoThu_BUS.PhieuThu phieu, BigDecimal tienKhachDua, BigDecimal tienThua) {
         String maHD = phieu.hoaDon().get(0);
         VBox billSheet = taoSheet(phieu, tienKhachDua, tienThua);
@@ -89,6 +102,13 @@ public final class HoaDonBillView {
         dlg.showAndWait();
     }
 
+    /**
+     * In hóa đơn đang xem sau khi người dùng chọn máy in.
+     * @param owner cửa sổ chủ của hộp thoại
+     * @param phieu phiếu khám đang xử lý
+     * @param tienKhachDua số tiền khách đã đưa
+     * @param tienThua tiền thừa
+     */
     private static void inBill(Window owner, SoThu_BUS.PhieuThu phieu, BigDecimal tienKhachDua, BigDecimal tienThua) {
         PrinterJob job = PrinterJob.createPrinterJob();
         if (job == null) throw new IllegalStateException("Chưa có máy in được cài đặt.");
@@ -107,6 +127,13 @@ public final class HoaDonBillView {
         else job.cancelJob();
     }
 
+    /**
+     * Tạo trang in.
+     * @param phieu phiếu khám đang xử lý
+     * @param tienKhachDua số tiền khách đã đưa
+     * @param tienThua tiền thừa
+     * @return khung bố trí theo chiều dọc
+     */
     public static VBox taoSheet(SoThu_BUS.PhieuThu phieu, BigDecimal tienKhachDua, BigDecimal tienThua) {
         var h = phieu.hoaDon();
         String maHD = h.get(0);
@@ -254,6 +281,14 @@ public final class HoaDonBillView {
         return sheet;
     }
 
+    /**
+     * Tạo cột bảng để hiển thị một giá trị trên hóa đơn.
+     * @param title tiêu đề hiển thị
+     * @param width chiều rộng
+     * @param extractor hàm lấy dữ liệu của cột
+     * @param align cách căn lề
+     * @return cột hiển thị
+     */
     private static TableColumn<List<String>, String> col(String title, double width,
             java.util.function.Function<List<String>, String> extractor, Pos align) {
         TableColumn<List<String>, String> c = new TableColumn<>(title);
@@ -261,6 +296,11 @@ public final class HoaDonBillView {
         c.setSortable(false);
         c.setCellValueFactory(v -> new ReadOnlyStringWrapper(extractor.apply(v.getValue())));
         c.setCellFactory(tc -> new TableCell<>() {
+            /**
+             * Cập nhật chữ và thành phần hiển thị khi ô được dùng cho dòng khác.
+             * @param item giá trị của dòng đang hiển thị
+             * @param empty ô đang trống
+             */
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty ? null : item);
@@ -270,6 +310,15 @@ public final class HoaDonBillView {
         return c;
     }
 
+    /**
+     * Tạo dòng nhãn và số tiền trong phần tổng kết hóa đơn.
+     * @param key khóa cần tra
+     * @param value giá trị cần xử lý
+     * @param color màu hiển thị
+     * @param bold dùng chữ đậm
+     * @param size kích thước hiển thị
+     * @return khung bố trí theo chiều ngang
+     */
     private static HBox summaryRow(String key, String value, String color, boolean bold, double size) {
         Label l = lbl(key, size, "#475569", bold);
         Label r = lbl(value, size, color, bold);
@@ -280,9 +329,24 @@ public final class HoaDonBillView {
         return box;
     }
 
+    /**
+     * Tạo nhãn tên trường trong phần thông tin hóa đơn.
+     * @param t văn bản
+     * @return nhãn hiển thị
+     */
     private static Label metaKey(String t) { return lbl(t, 12.5, "#64748B", false); }
+    /**
+     * Tạo nhãn giá trị trong phần thông tin hóa đơn.
+     * @param t văn bản
+     * @return nhãn hiển thị
+     */
     private static Label metaVal(String t) { return lbl(t, 12.5, "#0F172A", true); }
 
+    /**
+     * Tạo đường phân cách giữa các phần trên hóa đơn.
+     * @param color màu hiển thị
+     * @return thành phần giao diện
+     */
     private static Node divider(String color) {
         Line line = new Line(0, 0, 540, 0);
         line.setStyle("-fx-stroke: " + color + "; -fx-stroke-width: 1;");
@@ -294,6 +358,14 @@ public final class HoaDonBillView {
         return r;
     }
 
+    /**
+     * Tạo nhãn với màu và cỡ chữ dùng trên hóa đơn.
+     * @param text nội dung văn bản
+     * @param size kích thước hiển thị
+     * @param color màu hiển thị
+     * @param bold dùng chữ đậm
+     * @return nhãn hiển thị
+     */
     private static Label lbl(String text, double size, String color, boolean bold) {
         Label l = new Label(text == null ? "" : text);
         l.setWrapText(true);

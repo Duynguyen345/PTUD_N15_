@@ -3,7 +3,9 @@ package gui;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 
+/** Chia hóa đơn thành các danh sách chờ thu, còn nợ và đã thanh toán. */
 public final class ThanhToanView extends TabPane {
+    /** Khởi tạo thanh toán và gắn các điều khiển. */
     public ThanhToanView() {
         getStyleClass().add("reception-screen");
         for(int mode=0;mode<3;mode++) {
