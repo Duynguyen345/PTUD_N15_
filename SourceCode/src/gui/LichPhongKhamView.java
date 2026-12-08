@@ -13,6 +13,7 @@ import java.util.*;
 import java.util.function.Function;
 import static gui.BangNghiepVu.*;
 
+/** Lịch hẹn và lịch làm việc; bác sĩ xem ca của mình qua kiểm tra quyền tại BUS. */
 final class LichPhongKhamView extends BorderPane {
     private static final String[] STATUSES={"Đặt lịch trước","Đã tới quầy","Hủy lịch"};
     private final DatePicker ngay=new DatePicker(LocalDate.now());

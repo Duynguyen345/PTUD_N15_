@@ -1,33 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Tra cứu các lượt khám đã lưu và hiển thị chi tiết lượt được chọn. -->
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.geometry.Insets?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="gui.GD_LichSuKham_Controller" spacing="10">
- <padding><Insets top="14" right="14" bottom="14" left="14"/></padding>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="gui.GD_LichSuKham_Controller"
+      spacing="12" styleClass="doctor-workspace,history-page">
  <Label text="Lịch sử khám" styleClass="page-title"/>
- <Label text="Mặc định: 10 lượt hoàn tất mới nhất. Tìm bệnh nhân, mã phiếu hoặc lọc ngày để xem các lượt cần tra cứu." wrapText="true"/>
- <TextField fx:id="txt_tim" promptText="Tìm theo họ tên, SĐT, mã bệnh nhân hoặc mã phiếu" onAction="#loc"/>
- <FlowPane hgap="10" vgap="8" alignment="CENTER_LEFT">
-  <Label text="Từ ngày"/><DatePicker fx:id="dp_tuNgay" promptText="dd/MM/yyyy" prefWidth="165"/>
-  <Label text="Đến ngày"/><DatePicker fx:id="dp_denNgay" promptText="dd/MM/yyyy" prefWidth="165"/>
-  <Button text="Lọc / tải lại" onAction="#loc"/>
-  <Label fx:id="lb_ketQua"/>
+ <FlowPane hgap="12" vgap="8" alignment="BOTTOM_LEFT" rowValignment="BOTTOM" styleClass="history-card">
+  <VBox spacing="4"><Label text="Bệnh nhân hoặc mã phiếu" styleClass="field-caption"/>
+   <TextField fx:id="txt_tim" prefWidth="280" promptText="Họ tên, số điện thoại hoặc mã" onAction="#loc"/></VBox>
+  <VBox spacing="4"><Label text="Từ ngày" styleClass="field-caption"/>
+   <DatePicker fx:id="dp_tuNgay" promptText="dd/MM/yyyy" prefWidth="145"/></VBox>
+  <VBox spacing="4"><Label text="Đến ngày" styleClass="field-caption"/>
+   <DatePicker fx:id="dp_denNgay" promptText="dd/MM/yyyy" prefWidth="145"/></VBox>
+  <Button text="Tra cứu" onAction="#loc" styleClass="doctor-primary"/>
  </FlowPane>
- <SplitPane orientation="VERTICAL" dividerPositions="0.5" VBox.vgrow="ALWAYS">
-  <VBox spacing="6">
-   <TableView fx:id="table_lichSu" minHeight="120" prefHeight="280" VBox.vgrow="ALWAYS"/>
-   <FlowPane fx:id="pn_phanTrang" hgap="8" vgap="6" alignment="CENTER_RIGHT" visible="false" managed="false">
-    <Button fx:id="btn_truoc" text="Trang trước" onAction="#truoc"/>
-    <Label fx:id="lb_trang"/><Button fx:id="btn_sau" text="Trang tiếp" onAction="#sau"/>
-   </FlowPane>
-  </VBox>
-  <VBox spacing="8">
-   <FlowPane hgap="12" vgap="6">
-    <Label fx:id="lb_benhNhan" wrapText="true" styleClass="section-title"/>
-    <Button text="In phiếu điều trị" onAction="#inPhieu"/>
-    <Button fx:id="btn_tepDaLuu" text="Xem tệp đã lưu…" onAction="#xemTepDaLuu" visible="false" managed="false"/>
-   </FlowPane>
-   <TextArea fx:id="ta_chiTiet" editable="false" wrapText="true" VBox.vgrow="ALWAYS"/>
-  </VBox>
- </SplitPane>
+ <VBox spacing="8" styleClass="history-card" VBox.vgrow="ALWAYS">
+  <HBox spacing="10" alignment="CENTER_LEFT">
+   <Label text="Lượt khám đã hoàn tất" styleClass="doctor-section"/>
+   <Region HBox.hgrow="ALWAYS"/><Label fx:id="lb_ketQua" styleClass="doctor-help"/>
+  </HBox>
+  <TableView fx:id="table_lichSu" minHeight="98" prefHeight="290" VBox.vgrow="ALWAYS"/>
+  <FlowPane fx:id="pn_phanTrang" hgap="8" vgap="6" alignment="CENTER_RIGHT" visible="false" managed="false">
+   <Button fx:id="btn_truoc" text="Trang trước" onAction="#truoc"/>
+   <Label fx:id="lb_trang"/><Button fx:id="btn_sau" text="Trang tiếp" onAction="#sau"/>
+  </FlowPane>
+ </VBox>
+ <VBox fx:id="pn_chiTiet" spacing="8" styleClass="history-card" visible="false" managed="false">
+  <HBox spacing="10" alignment="CENTER_LEFT">
+   <Label fx:id="lb_benhNhan" wrapText="true" styleClass="doctor-section"/>
+   <Region HBox.hgrow="ALWAYS"/>
+   <Button text="In phiếu y tế" onAction="#inPhieu"/>
+   <Button fx:id="btn_tepDaLuu" text="Xem tệp đã lưu" onAction="#xemTepDaLuu" visible="false" managed="false"/>
+  </HBox>
+  <TextArea fx:id="ta_chiTiet" editable="false" wrapText="true" prefRowCount="6" minHeight="80" styleClass="history-detail"/>
+ </VBox>
 </VBox>

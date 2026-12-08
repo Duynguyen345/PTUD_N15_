@@ -14,10 +14,16 @@ import javafx.scene.SnapshotParameters;
 import javafx.scene.paint.Color;
 import javafx.scene.transform.Transform;
 
-/** Xuất bản xem trước JavaFX thành một trang PDF A4 chứa ảnh, không cần thư viện mới. */
+/** Đưa bản xem trước JavaFX vào tệp PDF khổ A4 dưới dạng ảnh. */
 public final class PdfImageUtil {
+    /** Dùng lớp qua các thành viên tĩnh. */
     private PdfImageUtil() { }
 
+    /**
+     * Điều chỉnh kích thước theo khung trang in.
+     * @param khung khung hiển thị
+     * @param trang trang cần hiển thị
+     */
     public static void vuaKhung(javafx.scene.control.ScrollPane khung, javafx.scene.layout.Region trang) {
         javafx.scene.Group noiDung = new javafx.scene.Group(trang);
         javafx.scene.transform.Scale tiLe = new javafx.scene.transform.Scale(1, 1, 0, 0);
@@ -42,6 +48,11 @@ public final class PdfImageUtil {
         capNhat.run();
     }
 
+    /**
+     * Ghi ảnh của trang chứng từ vào tệp PDF khổ A4.
+     * @param trang trang cần hiển thị
+     * @param tep đường dẫn tệp PDF cần ghi
+     */
     public static void luuTrangA4(Node trang, Path tep) throws IOException {
         trang.applyCss();
         if (trang instanceof Parent parent) parent.layout();
@@ -96,11 +107,26 @@ public final class PdfImageUtil {
         }
     }
 
+    /**
+     * Ghi một đối tượng PDF và lưu vị trí để lập bảng tham chiếu.
+     * @param pdf PDF
+     * @param viTri vị trí
+     * @param so giá trị số
+     * @param noiDung nội dung cần hiển thị hoặc lưu
+     */
     private static void doiTuong(ByteArrayOutputStream pdf, List<Integer> viTri, int so, String noiDung) {
         viTri.add(pdf.size());
         ghi(pdf, so + " 0 obj\n" + noiDung + "\nendobj\n");
     }
 
+    /**
+     * Ghi một luồng dữ liệu nhị phân vào đối tượng PDF.
+     * @param pdf PDF
+     * @param viTri vị trí
+     * @param so giá trị số
+     * @param thuocTinh thuốc tính
+     * @param duLieu nội dung cần đọc hoặc ghi
+     */
     private static void luong(ByteArrayOutputStream pdf, List<Integer> viTri, int so, String thuocTinh, byte[] duLieu) {
         viTri.add(pdf.size());
         ghi(pdf, so + " 0 obj\n<< " + thuocTinh + " /Length " + duLieu.length + " >>\nstream\n");
@@ -108,6 +134,11 @@ public final class PdfImageUtil {
         ghi(pdf, "\nendstream\nendobj\n");
     }
 
+    /**
+     * Ghi phần cú pháp PDF vào bộ đệm đầu ra.
+     * @param pdf PDF
+     * @param chu chữ
+     */
     private static void ghi(ByteArrayOutputStream pdf, String chu) {
         pdf.writeBytes(chu.getBytes(StandardCharsets.US_ASCII));
     }
