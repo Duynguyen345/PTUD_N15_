@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tra cứu các lượt khám đã lưu và hiển thị chi tiết lượt được chọn. -->
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="gui.GD_LichSuKham_Controller"
+      spacing="12" styleClass="doctor-workspace,history-page">
+ <Label text="Lịch sử khám" styleClass="page-title"/>
+ <FlowPane hgap="12" vgap="8" alignment="BOTTOM_LEFT" rowValignment="BOTTOM" styleClass="history-card">
+  <VBox spacing="4"><Label text="Bệnh nhân hoặc mã phiếu" styleClass="field-caption"/>
+   <TextField fx:id="txt_tim" prefWidth="280" promptText="Họ tên, số điện thoại hoặc mã" onAction="#loc"/></VBox>
+  <VBox spacing="4"><Label text="Từ ngày" styleClass="field-caption"/>
+   <DatePicker fx:id="dp_tuNgay" promptText="dd/MM/yyyy" prefWidth="145"/></VBox>
+  <VBox spacing="4"><Label text="Đến ngày" styleClass="field-caption"/>
+   <DatePicker fx:id="dp_denNgay" promptText="dd/MM/yyyy" prefWidth="145"/></VBox>
+  <Button text="Tra cứu" onAction="#loc" styleClass="doctor-primary"/>
+ </FlowPane>
+ <VBox spacing="8" styleClass="history-card" VBox.vgrow="ALWAYS">
+  <HBox spacing="10" alignment="CENTER_LEFT">
+   <Label text="Lượt khám đã hoàn tất" styleClass="doctor-section"/>
+   <Region HBox.hgrow="ALWAYS"/><Label fx:id="lb_ketQua" styleClass="doctor-help"/>
+  </HBox>
+  <TableView fx:id="table_lichSu" minHeight="98" prefHeight="290" VBox.vgrow="ALWAYS"/>
+  <FlowPane fx:id="pn_phanTrang" hgap="8" vgap="6" alignment="CENTER_RIGHT" visible="false" managed="false">
+   <Button fx:id="btn_truoc" text="Trang trước" onAction="#truoc"/>
+   <Label fx:id="lb_trang"/><Button fx:id="btn_sau" text="Trang tiếp" onAction="#sau"/>
+  </FlowPane>
+ </VBox>
+ <VBox fx:id="pn_chiTiet" spacing="8" styleClass="history-card" visible="false" managed="false">
+  <HBox spacing="10" alignment="CENTER_LEFT">
+   <Label fx:id="lb_benhNhan" wrapText="true" styleClass="doctor-section"/>
+   <Region HBox.hgrow="ALWAYS"/>
+   <Button fx:id="btn_tepDaLuu" text="Xem tệp đã lưu" onAction="#xemTepDaLuu" visible="false" managed="false"/>
+  </HBox>
+  <TextArea fx:id="ta_chiTiet" editable="false" wrapText="true" prefRowCount="6" minHeight="80" styleClass="history-detail"/>
+ </VBox>
+</VBox>
