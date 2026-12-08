@@ -8,30 +8,49 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+/** Đọc và ghi dữ liệu điều trị theo răng trong SQL Server. */
 public final class DieuTriRang_DAO {
+    /** Dùng lớp qua các thành viên tĩnh. */
     private DieuTriRang_DAO() {}
+    /**
+     * Xóa điều trị theo răng.
+     * @param c kết nối JDBC đang dùng
+     * @param phieu mã phiếu khám
+     */
     public static void xoa(Connection c, String phieu) throws SQLException {
         Sql.update(c, "DELETE TienTrinhDieuTri WHERE maPhieuKham=?", phieu);
         Sql.update(c, "DELETE ChiTietDieuTriRang WHERE maPhieuKham=?", phieu);
     }
+    /**
+     * Lưu điều trị theo răng.
+     * @param c kết nối JDBC đang dùng
+     * @param d chỉ định dịch vụ
+     */
     public static void luu(Connection c, ChiDinhDichVu d) throws SQLException {
         for (var r : d.getChiTietRang().values()) {
-            Sql.update(c, "INSERT ChiTietDieuTriRang(maPhieuKham,maDichVu,soRang,donGia,tinhTrang,trangThai,maKeHoach) VALUES(?,?,?,?,?,?,?)", d.getMaPhieuKham(),
-                    d.getMaDichVu(), r.getRang(), r.getGia(), r.getTinhTrang(), r.getTrangThai().name(),r.getMaKeHoach());
+            Sql.update(c, "INSERT ChiTietDieuTriRang(maPhieuKham,maDichVu,soRang,donGia,tinhTrang,trangThai,maKeHoach,buoiLieuTrinh) VALUES(?,?,?,?,?,?,?,?)", d.getMaPhieuKham(),
+                    d.getMaDichVu(), r.getRang(), r.getGia(), r.getTinhTrang(), r.getTrangThai().name(),r.getMaKeHoach(),r.getBuoiLieuTrinh()==0?null:r.getBuoiLieuTrinh());
             int thuTu = 0;
             for (var t : r.getTienTrinh())
                 Sql.update(c, "INSERT TienTrinhDieuTri(id,maPhieuKham,maDichVu,soRang,ngay,maBacSi,nguoiGhi,ghiChu,trangThai,thuTu) VALUES(?,?,?,?,?,?,?,?,?,?)", t.id(), d.getMaPhieuKham(),
                         d.getMaDichVu(), r.getRang(), t.ngay(), t.bacSi(), t.nguoiGhi(), t.ghiChu(), t.trangThai().name(), ++thuTu);
         }
     }
+    /**
+     * Nạp điều trị theo răng.
+     * @param c kết nối JDBC đang dùng
+     * @param phieu mã phiếu khám
+     * @param ds danh sách chỉ định dịch vụ
+     */
     public static void nap(Connection c, String phieu, List<ChiDinhDichVu> ds) throws SQLException {
-        for (var row : Sql.query(c, "SELECT maDichVu,soRang,donGia,tinhTrang,trangThai,maKeHoach FROM ChiTietDieuTriRang WHERE maPhieuKham=? ORDER BY maDichVu,soRang", phieu).rows()) {
+        for (var row : Sql.query(c, "SELECT maDichVu,soRang,donGia,tinhTrang,trangThai,maKeHoach,ISNULL(buoiLieuTrinh,0) FROM ChiTietDieuTriRang WHERE maPhieuKham=? ORDER BY maDichVu,soRang", phieu).rows()) {
             var d = ds.stream().filter(v -> v.getMaDichVu().equals(row.get(0))).findFirst().orElseThrow();
             d.setChiTietDaLuu(true);
             var r = new DieuTriRang(row.get(1), new BigDecimal(row.get(2)));
             r.setTinhTrang(row.get(3));
             r.setTrangThai(DieuTriRang.TrangThai.valueOf(row.get(4)));
             r.setMaKeHoach(row.get(5));
+            r.setBuoiLieuTrinh(Integer.parseInt(row.get(6)));
             d.getChiTietRang().put(r.getRang(), r);
         }
         for (var row : Sql.query(c, "SELECT id,maDichVu,soRang,ngay,maBacSi,nguoiGhi,ghiChu,trangThai FROM TienTrinhDieuTri WHERE maPhieuKham=? ORDER BY maDichVu,soRang,thuTu", phieu).rows()) {

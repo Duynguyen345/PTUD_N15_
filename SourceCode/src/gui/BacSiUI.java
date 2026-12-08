@@ -13,6 +13,10 @@ import main.App;
 /** Dialogs and table treatment scoped to the dentist workspace. */
 final class BacSiUI {
     private BacSiUI() {}
+    /** Ghép nhãn và điều khiển nhập cho hộp thoại tiến trình điều trị. */
+    static VBox field(String caption, Node value) {
+        return new VBox(5, label(caption, "field-caption"), value);
+    }
     static Button button(String text,Runnable action) {
         var b=BangNghiepVu.button(text,action); b.getStyleClass().add("doctor-primary"); return b;
     }

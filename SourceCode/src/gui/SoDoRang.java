@@ -23,13 +23,22 @@ import javafx.scene.layout.VBox;
 
 /** Chọn nhiều răng trên hai cung hàm. Lựa chọn tạm không phải chẩn đoán. */
 public class SoDoRang extends VBox {
+    /** Tập mã răng đã chọn. */
     private final Set<String> dsChon = new LinkedHashSet<>();
+    /** Nút răng. */
     private final Map<String, ToggleButton> nutRang = new LinkedHashMap<>();
+    /** Nhãn chọn. */
     private final Label lb_chon = new Label();
+    /** Các thẻ nội dung của màn hình. */
     private final TabPane tabs = new TabPane();
 
+    /** Khởi tạo sơ đồ răng và gắn các điều khiển. */
     public SoDoRang() { this(true); }
 
+    /**
+     * Khởi tạo sơ đồ răng và gắn các điều khiển.
+     * @param rangSua răng sữa
+     */
     SoDoRang(boolean rangSua) {
         setSpacing(8);
         lb_chon.setWrapText(true);
@@ -52,6 +61,10 @@ public class SoDoRang extends VBox {
         capNhat();
     }
 
+    /**
+     * Hiển thị ghi nhận.
+     * @param ds tập hợp ghi nhận khám
+     */
     public void hienThiGhiNhan(Collection<entity.GhiNhanKham> ds) {
         Map<String, entity.GhiNhanKham.TrangThai> moiNhat = new LinkedHashMap<>();
         for (entity.GhiNhanKham g : ds)
@@ -71,6 +84,12 @@ public class SoDoRang extends VBox {
         });
     }
 
+    /**
+     * Dựng thẻ hiển thị cung răng và các nút chọn răng.
+     * @param ten tên hiển thị
+     * @param rangSua răng sữa
+     * @return thẻ giao diện
+     */
     private Tab taoTab(String ten, boolean rangSua) {
         CungRang cung = new CungRang(rangSua);
         ScrollPane scroll = new ScrollPane(cung);
@@ -87,15 +106,25 @@ public class SoDoRang extends VBox {
         return new Tab(ten, box);
     }
 
-    /** Pane tự bố trí theo chiều rộng, giữ hai cung cong và kích thước theo nhóm răng. */
+    /** Nhóm các vị trí răng trên cùng một cung hàm. */
     private class CungRang extends Pane {
+        /** Số mới phân từ. */
         private final int soMoiPhanTu;
+        /** Hai hàm. */
         private final ToggleButton[][] haiHam;
+        /** Nhãn “HÀM TRÊN”. */
         private final Label lb_tren = new Label("HÀM TRÊN");
+        /** Nhãn “HÀM DƯỚI”. */
         private final Label lb_duoi = new Label("HÀM DƯỚI");
+        /** Nhãn đánh dấu phía phải cung răng. */
         private final Label lb_phai = new Label("Phải bệnh nhân");
+        /** Nhãn đánh dấu phía trái cung răng. */
         private final Label lb_trai = new Label("Trái bệnh nhân");
 
+        /**
+         * Tạo hai hàm theo bộ răng sữa hoặc răng vĩnh viễn.
+         * @param rangSua răng sữa
+         */
         CungRang(boolean rangSua) {
             soMoiPhanTu = rangSua ? 5 : 8;
             haiHam = new ToggleButton[2][soMoiPhanTu * 2];
@@ -118,6 +147,7 @@ public class SoDoRang extends VBox {
             }
         }
 
+        /** Bố trí lại nội dung theo kích thước vùng hiển thị. */
         @Override
         protected void layoutChildren() {
             double w = getWidth();
@@ -141,6 +171,14 @@ public class SoDoRang extends VBox {
         }
     }
 
+    /**
+     * Tạo nút chọn cho một vị trí răng trên sơ đồ.
+     * @param ma mã định danh cần xử lý
+     * @param phanTu phần tử cần bố trí
+     * @param viTri vị trí
+     * @param rangSua răng sữa
+     * @return nút chọn
+     */
     private ToggleButton taoNutRang(String ma, int phanTu, int viTri, boolean rangSua) {
         ToggleButton nut = new ToggleButton(ma);
         nut.setContentDisplay(ContentDisplay.TOP);
@@ -182,7 +220,11 @@ public class SoDoRang extends VBox {
         return nut;
     }
 
-    /** Chỉ cắt vùng hiển thị trong ImageView; giữ nguyên toàn bộ file PNG người dùng cung cấp. */
+    /**
+     * Chỉ cắt vùng hiển thị trong ImageView; giữ nguyên toàn bộ file PNG người dùng cung cấp.
+     * @param anh ảnh
+     * @return vùng ảnh
+     */
     private Rectangle2D vungCoAnh(Image anh) {
         int w = (int) anh.getWidth(), h = (int) anh.getHeight();
         int trai = w, tren = h, phai = -1, duoi = -1;
@@ -200,6 +242,11 @@ public class SoDoRang extends VBox {
                 : new Rectangle2D(trai, tren, phai - trai + 1, duoi - tren + 1);
     }
 
+    /**
+     * Chọn nhanh.
+     * @param tren giới hạn trên
+     * @param duoi giới hạn dưới
+     */
     private void chonNhanh(boolean tren, boolean duoi) {
         boolean rangSua = tabs.getSelectionModel().getSelectedIndex() == 1;
         for (String ma : nutRang.keySet()) {
@@ -211,6 +258,7 @@ public class SoDoRang extends VBox {
         capNhat();
     }
 
+    /** Cập nhật sơ đồ răng. */
     private void capNhat() {
         nutRang.forEach((ma, nut) -> {
             boolean chon = dsChon.contains(ma);
@@ -224,10 +272,12 @@ public class SoDoRang extends VBox {
                         + (rangSua.isEmpty() ? "" : " · Răng sữa: " + rangSua));
     }
 
+    /** @return bản sao tập mã răng đang chọn */
     public Set<String> getDsChon() {
         return new LinkedHashSet<>(dsChon);
     }
 
+    /** @param ds tập mã răng đã chọn cần gán */
     public void setDsChon(Collection<String> ds) {
         dsChon.clear();
         if (ds != null)
