@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Danh sách kế hoạch, hạng mục và tiến trình điều trị của bệnh nhân. -->
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="gui.GD_KeHoachDieuTri_Controller" spacing="10">
+ <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+ <Label text="Kế hoạch của bệnh nhân" styleClass="section-title"/>
+ <FlowPane hgap="8" vgap="6">
+  <Button text="Tạo kế hoạch…" onAction="#tao"/><Button text="Sửa kế hoạch…" onAction="#sua"/>
+  <Button fx:id="btn_boKeHoach" text="Bỏ dòng" onAction="#boKeHoach"/>
+ </FlowPane>
+ <TableView fx:id="table_keHoach" prefHeight="160"/>
+ <Label fx:id="lb_tomTat" wrapText="true"/>
+ <TableView fx:id="table_hangMuc" prefHeight="220"/>
+ <Label text="Các buổi đã ghi nhận"/>
+ <TextArea fx:id="ta_tienDo" editable="false" wrapText="true" VBox.vgrow="ALWAYS"/>
+</VBox>
