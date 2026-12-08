@@ -8,8 +8,14 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import entity.ChiDinhDichVu;
 
+/** Lưu và đọc các dịch vụ bác sĩ chỉ định cho từng phiếu khám. */
 public class ChiDinhDichVu_DAO {
 
+    /**
+     * Xóa chi tiết điều trị răng và liên kết ghi nhận trước khi xóa các chỉ định của phiếu.
+     * @param con kết nối dùng cho lần cập nhật phiếu
+     * @param maPhieuKham mã phiếu cần xóa chỉ định
+     */
     public static void xoaTheoPhieu(Connection con, String maPhieuKham) throws SQLException {
         DieuTriRang_DAO.xoa(con, maPhieuKham);
         try (PreparedStatement p = con.prepareStatement("DELETE FROM ChiDinhGhiNhan WHERE maPhieuKham=?")) {
@@ -22,6 +28,11 @@ public class ChiDinhDichVu_DAO {
         }
     }
 
+    /**
+     * Lưu dịch vụ, số lượng, đơn giá tại lượt khám và chi tiết điều trị từng răng.
+     * @param con kết nối dùng cho lần cập nhật phiếu
+     * @param cd chỉ định dịch vụ cần lưu
+     */
     public static void themChiDinh(Connection con, ChiDinhDichVu cd) throws SQLException {
         try (PreparedStatement pstm = con.prepareStatement(
                 "INSERT INTO ChiDinhDichVu (maPhieuKham, maDichVu, soRang,soLuong,donGia,tenDichVu,donViTinh,maHangMuc,maGhiNhan) VALUES (?, ?, ?,?,?,?,?,?,?)")) {
@@ -39,6 +50,11 @@ public class ChiDinhDichVu_DAO {
         DieuTriRang_DAO.luu(con, cd);
     }
 
+    /**
+     * Liên kết chỉ định với từng ghi nhận khám đi kèm.
+     * @param con kết nối dùng cho lần cập nhật phiếu
+     * @param cd chỉ định chứa danh sách ghi nhận cần liên kết
+     */
     public static void themLienKet(Connection con, ChiDinhDichVu cd) throws SQLException {
         try (PreparedStatement p = con
                 .prepareStatement("INSERT INTO ChiDinhGhiNhan(maPhieuKham,maDichVu,maGhiNhan) VALUES(?,?,?)")) {
@@ -52,7 +68,14 @@ public class ChiDinhDichVu_DAO {
         }
     }
 
+    /**
+     * Đọc các chỉ định cùng ghi nhận liên kết và chi tiết điều trị từng răng.
+     * @param maPhieuKham mã phiếu cần tra cứu
+     * @return các dịch vụ đã chỉ định, hoặc danh sách rỗng nếu phiếu chưa có chỉ định
+     */
     public static ArrayList<ChiDinhDichVu> layTheoPhieu(String maPhieuKham) {
+        // Phí khám đã có hóa đơn riêng được tính bằng 0 ở đây để tránh thu hai lần.
+        // Với dữ liệu cũ thiếu đơn giá, ưu tiên giá trên hóa đơn gần nhất rồi mới dùng giá niêm yết.
         String sql = "SELECT cd.maPhieuKham, cd.maDichVu, COALESCE(cd.tenDichVu,dv.tenDichVu) AS tenDichVu, cd.soRang,"
                 + " CASE WHEN cd.maDichVu = 'DV0001' AND pk.maHoaDonPhiKham IS NOT NULL"
                 + " THEN CAST(0 AS decimal(18,2)) ELSE COALESCE(cd.donGia,giaCu.donGia,dv.donGiaNiemYet) END AS donGia, COALESCE(giaCu.soLuong,cd.soLuong) AS soLuong,COALESCE(cd.donViTinh,dv.donViTinh) AS donViTinh,cd.maHangMuc,cd.maGhiNhan, CASE WHEN cd.donGia IS NULL AND giaCu.donGia IS NULL AND NOT (cd.maDichVu='DV0001' AND pk.maHoaDonPhiKham IS NOT NULL) THEN 1 ELSE 0 END AS giaThamKhao,dv.phamViApDung"
